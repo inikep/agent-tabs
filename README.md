@@ -173,14 +173,16 @@ Whenever you send a prompt to two or more harnesses, agent-tabs starts a
    still working in the background, even when quiet, and is not done yet. By
    default these are a line ending in `still running` after a `·` (claude's
    "… · 1 shell, 1 monitor still running"; a model writing "the test is still
-   running" doesn't count), `esc to interrupt`, and agy's `○ Running (…)` step
-   for a command it hasn't finished. If a round takes longer than `wait_timeout_secs`, or you
-   press `Ctrl+R` before every harness is done, whatever is on screen is used
-   and marked as unfinished. agent-tabs keeps watching those harnesses: when
-   one finishes, its section is updated, and once every answer is complete a
-   comparison that used unfinished answers runs again. A harness counted as
-   done that prints more without getting another prompt is watched again the
-   same way, and if its answer changed, the comparison runs again.
+   running" doesn't count), `esc to interrupt`, agy's `○ Running (…)` step
+   for a command it hasn't finished, and agy's `· 1 task(s) ·` in its status
+   bar while a background task runs. If a round takes longer than
+   `wait_timeout_secs`, or you press `Ctrl+R` before every harness is done,
+   whatever is on screen is used and marked as unfinished. agent-tabs keeps
+   watching those harnesses: when one finishes, its section is updated, and
+   once every answer is complete a comparison that used unfinished answers
+   runs again. A harness counted as done that prints more without getting
+   another prompt is watched again the same way, and if its answer changed,
+   the comparison runs again.
 2. When a harness is done, agent-tabs captures its text: the screen, plus for
    inline harnesses the scrollback since the prompt was sent, up to
    `max_lines` lines. From that it takes the harness's final message: the

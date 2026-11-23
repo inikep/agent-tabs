@@ -380,6 +380,8 @@ pub fn default_working_patterns() -> Vec<String> {
         r"(?i)\besc to interrupt\b",
         // agy's step for a command it is still running (`● Ran` once done).
         r"(?m)^\s*○ Running\b",
+        // agy's status bar while a background task runs: `… · high · 1 task(s) · /tasks`.
+        r"·\s*[1-9]\d* task\(s\)\s*·",
     ]
     .iter()
     .map(|s| s.to_string())
@@ -994,6 +996,7 @@ mod tests {
             "✻ Sautéed for 2m 12s · done 1:35 PM · 1 shell, 1 monitor still running",
             "• Working (5s • esc to interrupt)",
             "● Explored 4 files\n○ Running (ninja -C build) (ctrl+o to expand)\n\n  waiting",
+            "  ● [11:58:26] python3 run_mutants.py running\n? for shortcuts   accept-edits · Gemini 4 Neon · high · 1 task(s) · /tasks",
         ] {
             assert!(set.is_match(text), "{text}");
         }
@@ -1005,6 +1008,9 @@ mod tests {
             "a model saying something is still running"
         );
         assert!(!set.is_match("  the build is still running"));
+        assert!(!set.is_match("? for shortcuts   accept-edits · Gemini 4 Neon · high"));
+        assert!(!set.is_match("accept-edits · Gemini 4 Neon · high · 0 task(s) · /tasks"));
+        assert!(!set.is_match("  I split the work into 3 task(s) and ran each."));
     }
 
     #[test]
