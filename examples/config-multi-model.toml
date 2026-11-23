@@ -26,13 +26,19 @@ env_remove = ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_CHILD_SESSION
 name = "gemini-4-carbon"
 enabled = false
 command = "agy"
-args = ["--model", "gemini-4-carbon-high", "--mode", "auto"]
+# accept-edits writes files without asking; --sandbox with proceed-in-sandbox
+# runs commands in agy's sandbox without asking (either alone still asks).
+# Some accounts, e.g. enterprise ones, silently run --mode auto in default
+# mode, which asks before every edit and command.
+args = ["--model", "gemini-4-carbon-high", "--mode", "accept-edits", "--sandbox",
+        "--settings", "{\"toolPermission\":\"proceed-in-sandbox\"}"]
 env_remove = ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_CHILD_SESSION"]
 
 [[harness]]
 name = "gemini-4-neon"
 command = "agy"
-args = ["--model", "gemini-4-neon-high", "--mode", "auto"]
+args = ["--model", "gemini-4-neon-high", "--mode", "accept-edits", "--sandbox",
+        "--settings", "{\"toolPermission\":\"proceed-in-sandbox\"}"]
 env_remove = ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_CHILD_SESSION"]
 
 [[harness]]
