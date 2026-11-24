@@ -69,7 +69,7 @@ pub struct App {
     state_dirty: bool,
     last_save: Instant,
     pending: Vec<(usize, String)>,
-    dialogs: regex::RegexSet,
+    dialogs: Vec<regex::Regex>,
     rounds: Vec<Round>,
     /// The round the main tab shows; `rounds.len()` shows the intro, with
     /// the command templates.
@@ -530,7 +530,7 @@ impl App {
             tab_spans: Vec::new(),
             message: None,
             pending: Vec::new(),
-            dialogs: regex::RegexSet::empty(),
+            dialogs: Vec::new(),
             rounds: Vec::new(),
             main_view: 0,
             main_focus: 0,
@@ -561,7 +561,7 @@ impl App {
             state_dirty: false,
             last_save: Instant::now(),
         };
-        app.dialogs = app.config.dialog_regex()?;
+        app.dialogs = app.config.dialog_regexes()?;
         app.inputs = app.config.input_regex()?;
         app.working = app.config.working_regex()?;
         app.auto_replies = app.config.auto_reply_regexes()?;
@@ -690,7 +690,7 @@ impl App {
             Readiness::NotRunning
         } else if !pane.ready_for_prompt() {
             Readiness::NoPaste
-        } else if self.dialogs.is_match(&pane.screen_text()) {
+        } else if self.shows_dialog(index) {
             Readiness::Dialog
         } else {
             Readiness::Ready
@@ -698,8 +698,28 @@ impl App {
     }
 
     fn shows_trust_dialog(&self, index: usize) -> bool {
-        matches!(self.panes[index].status(), Status::Running)
-            && self.dialogs.is_match(&self.panes[index].screen_text())
+        matches!(self.panes[index].status(), Status::Running) && self.shows_dialog(index)
+    }
+
+    /// Whether the screen shows a dialog that is still open. cursor-agent
+    /// leaves an answered trust dialog on its screen and draws its prompt box
+    /// below it, so a dialog with the harness's model status line below it
+    /// has been answered.
+    fn shows_dialog(&self, index: usize) -> bool {
+        let text = self.panes[index].screen_text();
+        let Some(end) = self
+            .dialogs
+            .iter()
+            .filter_map(|r| r.find_iter(&text).last())
+            .map(|m| m.end())
+            .max()
+        else {
+            return false;
+        };
+        !self
+            .model_patterns
+            .get(index)
+            .is_some_and(|patterns| patterns.iter().any(|r| r.is_match(&text[end..])))
     }
 
     fn still_working(&self, index: usize) -> bool {
@@ -3611,6 +3631,24 @@ mod tests {
         assert_eq!(app.readiness(0), Readiness::Dialog);
         wait_until(&mut app, |a| !a.has_pending(0));
         wait_for(app.pane(0), "got:after");
+    }
+
+    #[test]
+    fn answered_dialog_left_on_screen_lets_the_prompt_through() {
+        // Like cursor-agent: the answered dialog stays, its prompt box and
+        // model status line appear below it.
+        let dialog = format!(
+            "printf '\\033[?2004hDo you trust the contents of this directory?\\r\\n'; sleep 0.6; printf '  Trusting workspace...\\r\\n  Model X 1M High\\r\\n'; {ECHO_LOOP}"
+        );
+        let mut harness = script_harness("dialog", &dialog);
+        harness.model_patterns = Some(vec![r"(?m)^\s*(Model X[^\n]*?)\s*$".into()]);
+        let mut app = app_with(vec![harness]);
+        wait_for(app.pane(0), "Do you trust");
+        compose_all(&mut app, "after");
+        assert_eq!(app.readiness(0), Readiness::Dialog);
+        wait_until(&mut app, |a| !a.has_pending(0));
+        wait_for(app.pane(0), "got:after");
+        assert!(screen(app.pane(0)).contains("Do you trust"));
     }
 
     fn main_text(app: &App) -> String {

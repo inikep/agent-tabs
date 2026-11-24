@@ -136,6 +136,9 @@ waits in a queue, and the tab shows `⧗`:
 - **Dialog open:** the screen matches one of `dialog_patterns`, by default the
   folder-trust dialogs of claude, codex, agy and cursor-agent. Without this, the
   final `Enter` would answer the dialog; for claude that can mean "No, exit".
+  A dialog with the harness's model status line below it has been answered:
+  cursor-agent leaves its answered trust dialog on screen and draws its
+  prompt box underneath.
 
 Answer the dialog in its tab and the queued prompt follows automatically. The
 harness's tab shows `⚑` while its folder-trust dialog is open.

@@ -592,6 +592,15 @@ impl Config {
         regex::RegexSet::new(&self.dialog_patterns).context("invalid dialog_patterns")
     }
 
+    pub fn dialog_regexes(&self) -> Result<Vec<regex::Regex>> {
+        self.dialog_patterns
+            .iter()
+            .map(|p| {
+                regex::Regex::new(p).with_context(|| format!("invalid dialog_patterns entry: {p}"))
+            })
+            .collect()
+    }
+
     pub fn working_regex(&self) -> Result<regex::RegexSet> {
         regex::RegexSet::new(&self.working_patterns).context("invalid working_patterns")
     }
