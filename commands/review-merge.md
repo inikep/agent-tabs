@@ -1,7 +1,8 @@
 Required variables (the caller must set these):
 MODEL_ID=<Model-X.Y-level>          # your own model, version and reasoning level, e.g. Opus-5.5-high
 REVIEW_FILES=<report files or glob> # reports to merge, e.g. /data/sh/LLM/reviews/PS-11934-8.4-H07/review-*.md
-REVIEW_COMBINED=<report path>       # merged report, e.g. /data/sh/LLM/reviews/PS-11934-8.4-H07/review2-combined-opus-5.5.md
+REVIEW_COMBINED=<report path>       # merged findings introduced in the range, e.g. /data/sh/LLM/reviews/PS-11934-8.4-H07/review2-combined-introduced-opus-5.5.md
+REVIEW_PREEXISTING=<report path>    # merged pre-existing findings, e.g. /data/sh/LLM/reviews/PS-11934-8.4-H07/review2-combined-preexisting-opus-5.5.md
 
 Default variables (used unless the caller sets them):
 SOURCE_DIR=$PWD                     # git checkout with the reviewed target
@@ -11,11 +12,12 @@ CVSS_SKILL_DIR=~/.claude/skills/oracle-cvss-scoring  # the oracle-cvss-scoring s
 
 If a required variable is missing, stop and ask for it.
 
-Merge the reviews in $REVIEW_FILES into $REVIEW_COMBINED. All reports must
-review the same range: check that their target and base SHAs match and stop if
-they don't. Below, TARGET means the target in the reports' front matter.
-The reports follow the format in review-full.md (review.md for a read-only review,
-with the same fields), and so does this one where it applies.
+Merge the reviews in $REVIEW_FILES into two reports: $REVIEW_COMBINED with the
+findings introduced in the range, and $REVIEW_PREEXISTING with the pre-existing
+ones. All reports must review the same range: check that their target and base
+SHAs match and stop if they don't. Below, TARGET means the target in the reports'
+front matter. The reports follow the format in review-full.md (review.md for a
+read-only review, with the same fields), and so do these two where it applies.
 
 Environment: follow $PROMPT_DIR/environment.md. To check a finding by running
 something, use your own worktree and build dir, with the worktree detached at
@@ -102,24 +104,37 @@ needs no worktree.
    path can refute a code-read finding). Mark it confirmed, partly-confirmed (say
    which part holds), rejected (with the reason and evidence), or unverified. Don't
    drop anything silently.
-4. Order findings by merge_severity, then by the `cvss` score, then by
-   number of reporters. Put rejected
-   findings last, under "## Rejected", keeping their C ids.
-5. Add "## Fix plan": for each confirmed or partly-confirmed finding, where its fix
-   belongs: fold it into the commit that introduced it, or a new commit for
-   pre-existing defects, and the test that should catch it. For an oracle
-   defect, say whether to take upstream's fix (when a later release has one),
-   patch it in Percona, or report it to Oracle (bugs.mysql.com) as well.
-6. End with a coverage table: rows are the files or hunks changed in the range plus
-   every area a finding names, and a last row with each model's test run and pass
-   counts; columns are models; each cell says found (C<n>) / checked-ok /
-   not-reviewed. Then give the overall verdict:
+4. Split the findings by the origin you settled: introduced ones go to
+   $REVIEW_COMBINED, pre-existing ones to $REVIEW_PREEXISTING. A rejected finding
+   goes by the origin its reporters gave (introduced if they disagree). Number C
+   ids across both reports, so each id is unique; when `related` or `disputes`
+   names a finding in the other report, say so, e.g. `C7 (pre-existing report)`.
+   In each report, order findings by merge_severity, then by the `cvss` score,
+   then by number of reporters. Put rejected findings last, under "## Rejected",
+   keeping their C ids.
+5. Add "## Fix plan" to each report: for each confirmed or partly-confirmed
+   finding in it, where its fix belongs, and the test that should catch it. In
+   $REVIEW_COMBINED, name the commit to fold the fix into. In $REVIEW_PREEXISTING,
+   plan a new commit (or a separate ticket when it is outside the range's scope),
+   and for an oracle defect, say whether to take upstream's fix (when a later
+   release has one), patch it in Percona, or report it to Oracle
+   (bugs.mysql.com) as well.
+6. End $REVIEW_COMBINED with a coverage table covering both reports: rows are the
+   files or hunks changed in the range plus every area a finding names, and a
+   last row with each model's test run and pass counts; columns are models; each
+   cell says found (C<n>) / checked-ok / not-reviewed. Then give the overall
+   verdict, which only introduced findings decide:
    - changes-requested: a confirmed or unverified introduced finding above nit
    - approve-with-nits: only introduced nits
-   - approve: nothing introduced; list confirmed pre-existing findings as
-     follow-ups either way.
+   - approve: nothing introduced
+   and, either way, the number of confirmed pre-existing findings, as follow-ups
+   in $REVIEW_PREEXISTING.
 
-Start the combined report with the same front matter as the reviews, with
-`model: $MODEL_ID (merge)`, `built:` and `tests_run:` describing what you ran
-for the checks (or "no" / "none"), and a `sources:` line listing the merged
-report files.
+Start both reports with the same front matter as the reviews, with
+`model: $MODEL_ID (merge)`, `verdict:` the overall verdict, `built:` and
+`tests_run:` describing what you ran for the checks (or "no" / "none"), a
+`sources:` line listing the merged report files, a `findings: introduced` or
+`findings: pre-existing` line, and a `companion:` line with the other report's
+path. Write both reports even when one has no findings (`## Findings` then says
+"none"). Write $REVIEW_PREEXISTING first and $REVIEW_COMBINED last: the merge
+counts as done once $REVIEW_COMBINED is written.

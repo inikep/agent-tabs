@@ -22,10 +22,12 @@ $NOTES
 ::# The coordinator merges the reviews
 ::send $COORDINATOR
 REVIEW_FILES=$REVIEW_DIR/read-review-*.md
-REVIEW_COMBINED=$REVIEW_DIR/read-review2-combined-$MODEL_ID.md
+REVIEW_COMBINED=$REVIEW_DIR/read-review2-combined-introduced-$MODEL_ID.md
+REVIEW_PREEXISTING=$REVIEW_DIR/read-review2-combined-preexisting-$MODEL_ID.md
 REVIEW_RANKING=$REVIEW_DIR/read-review2-ranking-$MODEL_ID.md
 Read instructions from $PROMPT_DIR/review-merge.md
 This merge is read-only, like the reviews ($PROMPT_DIR/review.md): check findings by reading the code at TARGET and BASE with git in SOURCE_DIR; don't create a worktree, fetch, build or run tests. Ignore the environment rules review-merge.md refers to.
 Rank reviews and write to $REVIEW_RANKING with duration.
 $NOTES
+::wait-model-files $REVIEW_PREEXISTING
 ::wait-model-files $REVIEW_COMBINED

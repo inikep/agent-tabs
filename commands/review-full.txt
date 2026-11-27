@@ -1,5 +1,6 @@
 ::# /review-full BASE..TARGET [NOTES...]: every checked model reviews BASE..TARGET, the coordinator
-::# merges the reviews. NOTES, e.g. "Don't build. extra/libkmip is already checked", go to every
+::# merges the reviews into two files: the findings introduced in the range and the pre-existing
+::# ones. NOTES, e.g. "Don't build. extra/libkmip is already checked", go to every
 ::# model after the instructions. REVIEW_DIR comes from [commands.variables] in the config,
 ::# COORDINATOR from [commands] coordinator, and review-full.md and review-merge.md sit next to this file.
 ::#
@@ -22,10 +23,12 @@ $NOTES
 ::# The coordinator merges the reviews
 ::send $COORDINATOR
 REVIEW_FILES=$REVIEW_DIR/review-*.md
-REVIEW_COMBINED=$REVIEW_DIR/review2-combined-$MODEL_ID.md
+REVIEW_COMBINED=$REVIEW_DIR/review2-combined-introduced-$MODEL_ID.md
+REVIEW_PREEXISTING=$REVIEW_DIR/review2-combined-preexisting-$MODEL_ID.md
 REVIEW_RANKING=$REVIEW_DIR/review2-ranking-$MODEL_ID.md
 Read environment rules from $PROMPT_DIR/environment.md
 Read instructions from $PROMPT_DIR/review-merge.md
 Rank reviews and write to $REVIEW_RANKING with duration.
 $NOTES
+::wait-model-files $REVIEW_PREEXISTING
 ::wait-model-files $REVIEW_COMBINED

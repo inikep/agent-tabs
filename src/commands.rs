@@ -567,7 +567,7 @@ mod tests {
         assert_eq!(added, 4);
         assert_eq!(text.lines().count(), REVIEW.lines().count() + 4);
         let steps = parse(&text, &["opus-5.5", "gpt-6"]).unwrap().unwrap();
-        assert_eq!(steps.len(), 4);
+        assert_eq!(steps.len(), 5);
         let Command::Send { targets, text } = &steps[0].command else {
             panic!("{steps:?}");
         };
@@ -583,7 +583,11 @@ mod tests {
         assert_eq!(steps[2].line, "::send opus-5.5");
         assert_eq!(
             steps[3].command.path(Some("Opus-5.5-high")).unwrap(),
-            "/r/PS-2-8.4/review2-combined-Opus-5.5-high.md"
+            "/r/PS-2-8.4/review2-combined-preexisting-Opus-5.5-high.md"
+        );
+        assert_eq!(
+            steps[4].command.path(Some("Opus-5.5-high")).unwrap(),
+            "/r/PS-2-8.4/review2-combined-introduced-Opus-5.5-high.md"
         );
     }
 
@@ -595,7 +599,7 @@ mod tests {
             .unwrap();
         assert_eq!(added, 4);
         let steps = parse(&text, &["opus-5.5", "gpt-6"]).unwrap().unwrap();
-        assert_eq!(steps.len(), 4);
+        assert_eq!(steps.len(), 5);
         let Command::Send { targets, text } = &steps[0].command else {
             panic!("{steps:?}");
         };
@@ -620,7 +624,11 @@ mod tests {
         assert!(text.contains("This merge is read-only"), "{text}");
         assert_eq!(
             steps[3].command.path(Some("Opus-5.5-high")).unwrap(),
-            "/r/PS-2-8.4/read-review2-combined-Opus-5.5-high.md"
+            "/r/PS-2-8.4/read-review2-combined-preexisting-Opus-5.5-high.md"
+        );
+        assert_eq!(
+            steps[4].command.path(Some("Opus-5.5-high")).unwrap(),
+            "/r/PS-2-8.4/read-review2-combined-introduced-Opus-5.5-high.md"
         );
         assert!(CommandsConfig::default().dir().join("review.md").exists());
     }
@@ -923,7 +931,7 @@ mod tests {
     fn reports_unset_variables() {
         let err = fill(REVIEW, "review-full", &["a..b"], &with_variables(&[])).unwrap_err();
         assert!(
-            err.starts_with("line 16: $REVIEW_DIR is not set; set it under [commands.variables]"),
+            err.starts_with("line 17: $REVIEW_DIR is not set; set it under [commands.variables]"),
             "{err}"
         );
         let vars = with_variables(&[("REVIEW_DIR", "$NO_ROOT_X/$TARGET")]);
@@ -1032,7 +1040,7 @@ mod tests {
                 .starts_with("/review-full BASE..TARGET [NOTES...]: every checked model"),
             "{review:?}"
         );
-        assert_eq!(review.description.len(), 11);
+        assert_eq!(review.description.len(), 12);
         assert_eq!(
             describe("hi", "Say hi"),
             Template {

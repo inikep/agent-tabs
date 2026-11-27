@@ -325,6 +325,7 @@ Read instructions from /work/review/agent-tabs/commands/review-full.md
 ::send opus-5.5
 REVIEW_FILES=$REVIEW_DIR/review-*.md
 REVIEW_COMBINED=$REVIEW_DIR/review-combined.md
+REVIEW_PREEXISTING=$REVIEW_DIR/review-preexisting.md
 Read instructions from /work/review/agent-tabs/commands/review-merge.md
 
 ::wait-model-files $REVIEW_COMBINED
@@ -396,7 +397,8 @@ command's arguments and from the config. There are five so far,
 
 ```text
 ::# /review-full BASE..TARGET [NOTES...]: every checked model reviews BASE..TARGET, the coordinator
-::# merges the reviews. NOTES, e.g. "Don't build. extra/libkmip is already checked", go to every
+::# merges the reviews into two files: the findings introduced in the range and the pre-existing
+::# ones. NOTES, e.g. "Don't build. extra/libkmip is already checked", go to every
 ::# model after the instructions. REVIEW_DIR comes from [commands.variables] in the config,
 ::# COORDINATOR from [commands] coordinator, and review-full.md and review-merge.md sit next to this file.
 ::#
@@ -419,12 +421,14 @@ $NOTES
 ::# The coordinator merges the reviews
 ::send $COORDINATOR
 REVIEW_FILES=$REVIEW_DIR/review-*.md
-REVIEW_COMBINED=$REVIEW_DIR/review2-combined-$MODEL_ID.md
+REVIEW_COMBINED=$REVIEW_DIR/review2-combined-introduced-$MODEL_ID.md
+REVIEW_PREEXISTING=$REVIEW_DIR/review2-combined-preexisting-$MODEL_ID.md
 REVIEW_RANKING=$REVIEW_DIR/review2-ranking-$MODEL_ID.md
 Read environment rules from $PROMPT_DIR/environment.md
 Read instructions from $PROMPT_DIR/review-merge.md
 Rank reviews and write to $REVIEW_RANKING with duration.
 $NOTES
+::wait-model-files $REVIEW_PREEXISTING
 ::wait-model-files $REVIEW_COMBINED
 ```
 
@@ -447,6 +451,13 @@ REVIEW_DIR=/work/LLM-reviews/$TARGET
 PROMPT_DIR=/work/review/agent-tabs/commands
 ```
 
+The coordinator writes two merged reports:
+`review2-combined-introduced-$MODEL_ID.md` with the findings the range
+introduced, the coverage table and the verdict, and
+`review2-combined-preexisting-$MODEL_ID.md` with the defects that were
+there before it, as follow-ups. C ids are unique across both. The script
+waits for both, and the merge's section shows the introduced report.
+
 The prompts the templates point to, `review-full.md`, `review-merge.md`,
 `implement.md`, `implement-compare.md` and `implement-improve.md`, are in
 `commands/` too: `$PROMPT_DIR` is that directory
@@ -462,10 +473,11 @@ Every model reviews the range only by reading it with git in `$SOURCE_DIR`,
 following [`commands/review.md`](commands/review.md): no worktree, fetch,
 build or tests, so its findings are `code-read` or `suspected`. The
 coordinator merges them with `review-merge.md`, told to stay read-only too.
-Its reports are `read-review-$MODEL_ID.md` and
-`read-review2-combined-$MODEL_ID.md` in the same `$REVIEW_DIR`, so they
-don't mix with `/review-full`'s `review-*.md`. A bare `/review` still goes to
-the harnesses' own `/review`.
+Its reports are `read-review-$MODEL_ID.md`,
+`read-review2-combined-introduced-$MODEL_ID.md` and
+`read-review2-combined-preexisting-$MODEL_ID.md` in the same `$REVIEW_DIR`,
+so they don't mix with `/review-full`'s `review-*.md`. A bare `/review`
+still goes to the harnesses' own `/review`.
 
 Words after the range are notes for the models, put on the `$NOTES` lines
 after the instructions, e.g. `/review-full percona/8.4..PS-1 Don't build.
