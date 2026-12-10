@@ -640,6 +640,13 @@ Drag with the left mouse button in any tab to select text; it's highlighted,
 and copied when you release the button. A plain click clears the selection; in
 the main tab a click on a section header still folds it.
 
+A plain click in a harness tab goes to the harness if it asked for mouse
+reports, as Claude Code's full-screen view does for its buttons (such as
+`1 new message (ctrl+end) ↓`) and links. Otherwise a click on a link opens it
+with `xdg-open` (`open` on macOS): an OSC 8 hyperlink, or an `http://`,
+`https://` or `file://` URL in the text, even one wrapped onto the next rows.
+Only `http`, `https`, `file` and `mailto` links are opened.
+
 - In harness tabs, the selection comes from the emulated terminal, so lines
   the harness wrapped are joined back together.
 - The text goes to the system clipboard and the X11 primary selection (paste

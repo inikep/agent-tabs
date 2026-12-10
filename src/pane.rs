@@ -22,6 +22,43 @@ use crate::render::cell_style;
 
 type SharedWriter = Arc<Mutex<Box<dyn Write + Send>>>;
 
+/// How many rows above and below a click a URL is looked for in.
+const LINK_ROWS: i32 = 8;
+
+static URL: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(r#"(?:https?|file)://[^\s<>"'`│]+"#).expect("valid regex")
+});
+
+/// The URL in `text` that covers byte `at`, without the punctuation that
+/// ends a sentence or closes brackets it didn't open.
+fn url_at(text: &str, at: usize) -> Option<String> {
+    let found = URL.find_iter(text).find(|m| m.range().contains(&at))?;
+    let mut url = found.as_str();
+    loop {
+        let trimmed = url.trim_end_matches(['.', ',', ';', ':', '!', '?', '\'', '"']);
+        let trimmed = match trimmed.chars().last() {
+            Some(close @ (')' | ']' | '}')) => {
+                let open = match close {
+                    ')' => '(',
+                    ']' => '[',
+                    _ => '{',
+                };
+                if trimmed.matches(close).count() > trimmed.matches(open).count() {
+                    &trimmed[..trimmed.len() - 1]
+                } else {
+                    trimmed
+                }
+            }
+            _ => trimmed,
+        };
+        if trimmed == url {
+            break;
+        }
+        url = trimmed;
+    }
+    (found.start() + url.len() > at).then(|| url.to_string())
+}
+
 pub const OUTER_TERMINAL_ENV: &[&str] = &[
     "TMUX",
     "TMUX_PANE",
@@ -461,6 +498,55 @@ impl Pane {
         term.selection = Some(selection);
     }
 
+    /// The link at a cell of the screen: its OSC 8 hyperlink, or else a URL
+    /// written in the text there, which may wrap onto the next rows.
+    pub fn link_at(&self, col: u16, row: u16) -> Option<String> {
+        let term = self.term.lock().ok()?;
+        let point = Self::point_at(&term, col, row);
+        let grid = term.grid();
+        if let Some(link) = grid[point].hyperlink() {
+            return Some(link.uri().to_string());
+        }
+        let columns = term.columns();
+        let top = -(grid.history_size() as i32);
+        let bottom = term.screen_lines() as i32 - 1;
+        // A row continues on the next if it wrapped or its last cell is
+        // used: a harness such as Claude Code breaks long lines itself.
+        let continues = |line: i32| {
+            let last = &grid[Line(line)][Column(columns - 1)];
+            last.flags.contains(Flags::WRAPLINE) || !matches!(last.c, ' ' | '\0')
+        };
+        // A URL spans a few rows at most; a box drawn around the text fills
+        // every row's last cell.
+        let top = top.max(point.line.0 - LINK_ROWS);
+        let bottom = bottom.min(point.line.0 + LINK_ROWS);
+        let mut first = point.line.0;
+        while first > top && continues(first - 1) {
+            first -= 1;
+        }
+        let mut text = String::new();
+        let mut clicked = None;
+        let mut line = first;
+        loop {
+            for column in 0..columns {
+                let cell = &grid[Line(line)][Column(column)];
+                if cell.flags.contains(Flags::WIDE_CHAR_SPACER) {
+                    continue;
+                }
+                if line == point.line.0 && column == point.column.0 {
+                    clicked = Some(text.len());
+                }
+                text.push(if cell.c == '\0' { ' ' } else { cell.c });
+            }
+            if line >= bottom || !continues(line) {
+                break;
+            }
+            line += 1;
+        }
+        let clicked = clicked?;
+        url_at(&text, clicked)
+    }
+
     pub fn start_selection(&self, col: u16, row: u16) {
         self.set_selection(col, row, true);
     }
@@ -742,6 +828,27 @@ fn window_size(size: Size) -> WindowSize {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn url_at_leaves_off_closing_punctuation() {
+        let at = |text: &str, i| super::url_at(text, i);
+        assert_eq!(
+            at("see https://a.io/x.", 6).as_deref(),
+            Some("https://a.io/x")
+        );
+        assert_eq!(at("(https://a.io/x)", 3).as_deref(), Some("https://a.io/x"));
+        assert_eq!(
+            at("https://a.io/f(1),", 0).as_deref(),
+            Some("https://a.io/f(1)")
+        );
+        assert_eq!(
+            at("'https://a.io/q?x=1'", 2).as_deref(),
+            Some("https://a.io/q?x=1")
+        );
+        assert_eq!(at("https://a.io/x.", 14), None, "on the dot");
+        assert_eq!(at("no link", 2), None);
+    }
+
     use super::*;
     use std::collections::BTreeMap;
 

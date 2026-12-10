@@ -90,6 +90,8 @@ pub struct App {
     main_selection: Option<((usize, u16), (usize, u16))>,
     drag: Option<Drag>,
     clipboard: Clipboard,
+    /// The last link a click opened.
+    opened_link: Option<String>,
     inputs: regex::RegexSet,
     working: regex::RegexSet,
     auto_replies: Vec<(regex::Regex, String)>,
@@ -180,6 +182,20 @@ enum Readiness {
     /// The model to send as MODEL_ID hasn't shown on the screen yet.
     NoModel,
     NotRunning,
+}
+
+/// A mouse report for a harness that asked for them: `button` 0 is the left
+/// button, 64 and 65 the wheel; `col` and `row` count from 1.
+fn mouse_report(mode: TermMode, button: u8, col: u16, row: u16, press: bool) -> Vec<u8> {
+    if mode.contains(TermMode::SGR_MOUSE) {
+        let end = if press { 'M' } else { 'm' };
+        format!("\x1b[<{button};{col};{row}{end}").into_bytes()
+    } else {
+        // X10 reports a release as button 3.
+        let button = if press { button } else { 3 };
+        let enc = |v: u16| (32 + v).min(255) as u8;
+        vec![0x1b, b'[', b'M', 32 + button, enc(col), enc(row)]
+    }
 }
 
 pub fn is_prefix(key: &KeyEvent) -> bool {
@@ -547,6 +563,7 @@ impl App {
             main_selection: None,
             drag: None,
             clipboard,
+            opened_link: None,
             inputs: regex::RegexSet::empty(),
             working: regex::RegexSet::empty(),
             auto_replies: Vec::new(),
@@ -1392,12 +1409,7 @@ impl App {
         }
         if mode.intersects(TermMode::MOUSE_MODE) {
             let button = if up { 64 } else { 65 };
-            if mode.contains(TermMode::SGR_MOUSE) {
-                pane.write(format!("\x1b[<{button};{col};{row}M").as_bytes());
-            } else {
-                let enc = |v: u16| (32 + v).min(255) as u8;
-                pane.write(&[0x1b, b'[', b'M', 32 + button, enc(col), enc(row)]);
-            }
+            pane.write(&mouse_report(mode, button, col, row, true));
         } else if mode.contains(TermMode::ALT_SCREEN) {
             let arrow = if up { b"\x1b[A" } else { b"\x1b[B" };
             for _ in 0..3 {
@@ -3440,7 +3452,12 @@ impl App {
                         let message = self.clipboard.copy(&text);
                         self.flash(message);
                     }
-                    None => self.panes[index].clear_selection(),
+                    None => {
+                        self.panes[index].clear_selection();
+                        if !moved {
+                            self.click_pane(index, column, row);
+                        }
+                    }
                 }
             }
             Some(Drag::Main { moved: false, .. }) => {
@@ -3454,6 +3471,60 @@ impl App {
                 }
             }
             None => {}
+        }
+    }
+
+    /// A click on a harness's screen: the harness gets it if it asked for
+    /// mouse reports, as Claude Code does for its buttons; otherwise the link
+    /// under it is opened.
+    fn click_pane(&mut self, index: usize, column: u16, row: u16) {
+        let area = self.pane_rect();
+        if !Self::inside(area, column, row) {
+            return;
+        }
+        let (col, row) = (column - area.x, row - area.y);
+        let pane = &self.panes[index];
+        let mode = pane.mode();
+        if mode.intersects(TermMode::MOUSE_MODE) && pane.display_offset() == 0 {
+            pane.write(&mouse_report(mode, 0, col + 1, row + 1, true));
+            pane.write(&mouse_report(mode, 0, col + 1, row + 1, false));
+        } else if let Some(url) = pane.link_at(col, row) {
+            self.open_link(url);
+        }
+    }
+
+    /// Opens a web or file link with the desktop's handler. Other schemes in
+    /// a harness's OSC 8 links are refused.
+    fn open_link(&mut self, url: String) {
+        const SCHEMES: [&str; 4] = ["http://", "https://", "file://", "mailto:"];
+        if !SCHEMES.iter().any(|s| {
+            url.get(..s.len())
+                .is_some_and(|p| p.eq_ignore_ascii_case(s))
+        }) {
+            self.flash_error(format!("not opened: {url}"));
+            return;
+        }
+        self.opened_link = Some(url.clone());
+        if cfg!(test) {
+            return;
+        }
+        let program = if cfg!(target_os = "macos") {
+            "open"
+        } else {
+            "xdg-open"
+        };
+        let opened = std::process::Command::new(program)
+            .arg(&url)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn();
+        match opened {
+            Ok(mut child) => {
+                std::thread::spawn(move || child.wait());
+                self.flash(format!("opened {url}"));
+            }
+            Err(err) => self.flash_error(format!("can't open {url}: {program}: {err}")),
         }
     }
 
@@ -3959,6 +4030,50 @@ mod tests {
         mouse(&mut app, MouseEventKind::Down(MouseButton::Left), 1, header);
         mouse(&mut app, MouseEventKind::Up(MouseButton::Left), 1, header);
         assert!(main_text(&app).contains("▾ ⟳ a"));
+    }
+
+    #[test]
+    fn clicking_a_link_in_a_pane_opens_it() {
+        let long = format!("{}https://example.com/wrapped/path", "x".repeat(50));
+        let script = format!(
+            "printf 'see https://example.com/a(b). end\\r\\n\\033]8;;https://osc.example/\\033\\\\label\\033]8;;\\033\\\\ plain\\r\\n{long}'; sleep 5"
+        );
+        let mut app = app_with(vec![script_harness("p", &script)]);
+        wait_for(app.pane(0), "wrapped/path");
+        click(&mut app, 10, 1);
+        assert_eq!(app.opened_link.as_deref(), Some("https://example.com/a(b)"));
+        click(&mut app, 1, 2);
+        assert_eq!(app.opened_link.as_deref(), Some("https://osc.example/"));
+        // A URL the screen wrapped is opened whole from either row.
+        click(&mut app, 2, 4);
+        assert_eq!(
+            app.opened_link.as_deref(),
+            Some("https://example.com/wrapped/path")
+        );
+        app.opened_link = None;
+        click(&mut app, 31, 1);
+        click(&mut app, 8, 2);
+        assert_eq!(app.opened_link, None, "no link there");
+        assert!(app.pane(0).selection_text().is_none());
+    }
+
+    #[test]
+    fn a_click_goes_to_a_harness_that_asked_for_mouse_reports() {
+        // Claude Code's full-screen view takes clicks for its own buttons,
+        // such as "1 new message (ctrl+end) ↓".
+        let script = "printf '\\033[?1000h\\033[?1006hhttps://example.com/x\\r\\n'; \
+            stty raw -echo; head -c 18 | cat -v; sleep 5";
+        let mut app = app_with(vec![script_harness("mouse", script)]);
+        wait_for(app.pane(0), "example.com");
+        thread::sleep(Duration::from_millis(100));
+        click(&mut app, 2, 1);
+        wait_for(app.pane(0), "^[[<0;3;1M^[[<0;3;1m");
+        assert_eq!(app.opened_link, None, "the harness handles its own links");
+        // A drag still selects instead.
+        mouse(&mut app, MouseEventKind::Down(MouseButton::Left), 0, 1);
+        mouse(&mut app, MouseEventKind::Drag(MouseButton::Left), 4, 1);
+        mouse(&mut app, MouseEventKind::Up(MouseButton::Left), 4, 1);
+        assert_eq!(app.clipboard.last.as_deref(), Some("https"));
     }
 
     fn click(app: &mut App, column: u16, row: u16) {
