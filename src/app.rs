@@ -32,6 +32,9 @@ const BUSY_WINDOW: Duration = Duration::from_millis(1500);
 /// How long a harness must be quiet before it gets an `[[auto_reply]]`.
 const AUTO_REPLY_QUIET: Duration = Duration::from_secs(2);
 const SHUTDOWN_GRACE: Duration = Duration::from_millis(1500);
+/// How long after starting a harness its first prompt waits for its model
+/// to show on the screen.
+const MODEL_WAIT: Duration = Duration::from_secs(15);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -174,6 +177,8 @@ enum Readiness {
     Ready,
     NoPaste,
     Dialog,
+    /// The model to send as MODEL_ID hasn't shown on the screen yet.
+    NoModel,
     NotRunning,
 }
 
@@ -669,7 +674,9 @@ impl App {
                     delivered.push(self.panes[i].name().to_string());
                 }
                 Readiness::NotRunning => dropped.push(self.panes[i].name().to_string()),
-                Readiness::NoPaste | Readiness::Dialog => waiting.push((i, text)),
+                Readiness::NoPaste | Readiness::Dialog | Readiness::NoModel => {
+                    waiting.push((i, text))
+                }
             }
         }
         self.pending = waiting;
@@ -692,9 +699,28 @@ impl App {
             Readiness::NoPaste
         } else if self.shows_dialog(index) {
             Readiness::Dialog
+        } else if self.awaits_model(index) {
+            Readiness::NoModel
         } else {
             Readiness::Ready
         }
+    }
+
+    /// Whether the first prompt should wait for the model to show on the
+    /// screen, so that it can start with MODEL_ID. A harness turns on
+    /// bracketed paste before it draws the status line naming its model; one
+    /// whose model never shows gets the prompt without MODEL_ID after
+    /// MODEL_WAIT.
+    fn awaits_model(&self, index: usize) -> bool {
+        let pane = &self.panes[index];
+        self.config.model_id_prefix
+            && !pane.introduced
+            && pane.spawned_at.elapsed() < MODEL_WAIT
+            && self
+                .model_patterns
+                .get(index)
+                .is_some_and(|p| !p.is_empty())
+            && self.model_id(index).is_none()
     }
 
     fn shows_trust_dialog(&self, index: usize) -> bool {
@@ -4817,6 +4843,27 @@ mod tests {
         app.tick_rounds();
         assert!(app.rounds[0].followed_up[0]);
         assert!(app.rounds[0].all_finished());
+    }
+
+    #[test]
+    fn first_prompt_waits_for_the_model_to_show() {
+        // Like Claude Code: bracketed paste is on before the status line
+        // naming the model is drawn.
+        let late =
+            format!("printf '\\033[?2004h'; sleep 0.6; printf 'Model X high\\r\\n'; {ECHO_LOOP}");
+        let mut harness = script_harness("late", &late);
+        harness.model_patterns = Some(vec![r"(?m)^\s*(Model X[^\n]*?)\s*$".into()]);
+        let mut app = app_with(vec![harness]);
+        thread::sleep(Duration::from_millis(200));
+        compose_all(&mut app, "first");
+        assert_eq!(app.readiness(0), Readiness::NoModel);
+        wait_until(&mut app, |a| !a.has_pending(0));
+        wait_for(app.pane(0), "got:first");
+        let lines = app.pane(0).text_since(0, 100);
+        assert!(
+            lines.contains("got:MODEL_ID=Model-X-high\ngot:first"),
+            "{lines}"
+        );
     }
 
     #[test]

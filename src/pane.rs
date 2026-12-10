@@ -182,6 +182,8 @@ pub struct Pane {
     held: Mutex<Option<(GridPoint, GridPoint)>>,
     size: Size,
     pub introduced: bool,
+    /// When the process was started.
+    pub spawned_at: Instant,
 }
 
 /// A cell counted from the oldest line of scrollback, so it stays on the same
@@ -213,6 +215,7 @@ impl Pane {
                 held: Mutex::new(None),
                 size,
                 introduced: false,
+                spawned_at: Instant::now(),
             },
             Err(err) => {
                 let mut pane = Self::stopped(harness, size, scrollback);
@@ -249,6 +252,7 @@ impl Pane {
             held: Mutex::new(None),
             size,
             introduced: false,
+            spawned_at: Instant::now(),
         }
     }
 

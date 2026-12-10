@@ -123,8 +123,9 @@ MODEL_ID=Gemini-4-Argon-high
 
 The name is the one the main tab shows, without the provider and with
 spaces replaced by `-`. It's added
-once per harness session (a restarted tab gets it again), and left off until
-the model is known. Text you type directly into a tab is never changed. Set
+once per harness session (a restarted tab gets it again). A harness that was
+just started gets its first prompt once its model shows on its screen, or
+after 15 seconds without the `MODEL_ID` line if it doesn't. Text you type directly into a tab is never changed. Set
 `model_id_prefix = false` to turn it off.
 
 A prompt is only sent to a harness that is at its input box. Until then it
