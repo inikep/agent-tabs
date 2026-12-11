@@ -45,7 +45,7 @@ own "approve everything" mode, and shows a dim red `YOLO` next to the tab name i
 | claude | `--dangerously-skip-permissions` | `--permission-mode …` |
 | codex | `--dangerously-bypass-approvals-and-sandbox` | `--full-auto`, `--sandbox …`, `--ask-for-approval …` |
 | agy | `--dangerously-skip-permissions` | |
-| cursor-agent | `--yolo` | |
+| cursor-agent, `grok-build agent` | `--yolo` | |
 | opencode | `--auto` | |
 
 Harnesses then run commands and edit files without asking, and codex also
@@ -730,6 +730,17 @@ name = "cursor"
 command = "cursor-agent"
 env = { EXAMPLE_VAR = "value" }
 env_remove = ["CLAUDECODE"]
+```
+
+`grok-build agent`, the agent that comes with Cursor's Grok Build editor, is
+cursor-agent under another name and gets its defaults (model detection,
+`--yolo`); its provider shows as Grok Build. Put `agent` first in its args:
+
+```toml
+[[harness]]
+name = "grok-4.7"
+command = "grok-build"
+args = ["agent", "--model", "grok-4.7-high"]
 ```
 
 `[[auto_reply]]` sends `reply` by itself to a harness that has been quiet for

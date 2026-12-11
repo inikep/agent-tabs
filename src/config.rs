@@ -61,7 +61,16 @@ fn yolo_conflicts(command: &str) -> (&'static [&'static str], &'static [&'static
     }
 }
 
+/// The harness `command` runs, which picks its defaults. `grok-build agent`,
+/// the agent of Cursor's Grok Build editor, is cursor-agent.
 fn program_name(command: &str) -> &str {
+    match file_name(command) {
+        "grok-build" => "cursor-agent",
+        name => name,
+    }
+}
+
+fn file_name(command: &str) -> &str {
     std::path::Path::new(command)
         .file_name()
         .and_then(|n| n.to_str())
@@ -128,10 +137,13 @@ fn harness_name_for(model: &str) -> String {
 const MODEL_CHECK_TIMEOUT: Duration = Duration::from_secs(60);
 
 impl Harness {
-    /// The harness with `--model model` in place of any `--model` in its args.
+    /// The harness with `--model model` in place of any `--model` in its args,
+    /// after a subcommand such as grok-build's `agent`.
     pub fn with_model(&self, model: &str) -> Harness {
-        let mut args = vec!["--model".to_string(), model.to_string()];
-        let mut rest = self.args.iter();
+        let subcommand = self.args.iter().take_while(|a| !a.starts_with('-'));
+        let mut args: Vec<String> = subcommand.clone().cloned().collect();
+        args.extend(["--model".to_string(), model.to_string()]);
+        let mut rest = self.args.iter().skip(subcommand.count());
         while let Some(arg) = rest.next() {
             if arg == "--model" {
                 rest.next();
@@ -292,6 +304,9 @@ pub fn detect_model(patterns: &[regex::Regex], screen: &str) -> Option<(String, 
 }
 
 pub fn default_provider(command: &str) -> Option<&'static str> {
+    if file_name(command) == "grok-build" {
+        return Some("Grok Build");
+    }
     match program_name(command) {
         "claude" => Some("Claude Code"),
         "codex" => Some("Codex"),
@@ -874,6 +889,14 @@ mod tests {
             .as_deref(),
             Some("Muse Wonder 1M High")
         );
+        assert_eq!(
+            model_of(
+                "/usr/bin/grok-build",
+                "  Grok 4.7 256K High                                Run Everything"
+            )
+            .as_deref(),
+            Some("Grok 4.7 256K High")
+        );
         assert_eq!(model_of("codex", "no status here"), None);
         assert_eq!(model_of("unknown-cli", "Opus 5.5 high |"), None);
     }
@@ -948,6 +971,22 @@ mod tests {
             harness("c", "claude").with_model("fable").args,
             ["--model", "fable"]
         );
+    }
+
+    #[test]
+    fn grok_build_is_cursor_agent_behind_its_agent_subcommand() {
+        let mut grok = harness("grok", "grok-build");
+        grok.args = vec!["agent".into(), "--model".into(), "grok-4.7-high".into()];
+        assert_eq!(
+            grok.with_model("grok-5-high").args,
+            ["agent", "--model", "grok-5-high"]
+        );
+        assert_eq!(
+            grok.with_yolo().args,
+            ["agent", "--model", "grok-4.7-high", "--yolo"]
+        );
+        assert_eq!(default_provider("/usr/bin/grok-build"), Some("Grok Build"));
+        assert_eq!(default_provider("cursor-agent"), Some("Cursor"));
     }
 
     #[test]
