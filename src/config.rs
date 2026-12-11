@@ -80,7 +80,7 @@ pub fn default_model_patterns(command: &str) -> Vec<String> {
             r"((?:Gemini|Claude|GPT)[\w .-]*?) \((Low|Medium|High|Max)\)",
         ],
         "cursor-agent" => &[
-            r"(?m)^\s{1,4}((?:Gemini|Grok|GPT|Claude|Sonnet|Opus|Fable|Composer|Codex|Auto|Kimi|DeepSeek|Muse|Qwen|GLM|MiniMax|o\d)[^·\n]*?)\s*(?:·\s*\d+(?:\.\d+)?%|\s{3,}\S|$)",
+            r"(?m)^\s{1,4}((?:Gemini|Grok|GPT|Claude|Sonnet|Opus|Fable|Composer|Codex|Auto|Kimi|DeepSeek|Muse|Qwen|GLM|MiniMax|o\d)[^·\n]*?)\s*(?:·\s*MAX\b\s*)?(?:·\s*\d+(?:\.\d+)?%|\s{3,}\S|$)",
         ],
         "opencode" => &[
             r"(?m)^\s*┃\s+\w+ · (?P<model>\S.*?\))\s+(?P<provider>\S.*?)(?:\s{2,}|$)",
@@ -856,6 +856,23 @@ mod tests {
             )
             .as_deref(),
             Some("Muse Wonder 300K High")
+        );
+        // Max mode, which a 1M context needs, adds a badge after the model.
+        assert_eq!(
+            model_of(
+                "cursor-agent",
+                " ▀▀▀▀▀▀▀▀\n  Muse Wonder 1M High · MAX                           Run Everything"
+            )
+            .as_deref(),
+            Some("Muse Wonder 1M High")
+        );
+        assert_eq!(
+            model_of(
+                "cursor-agent",
+                "  Muse Wonder 1M High · MAX · 5.4%\n  /tmp · main"
+            )
+            .as_deref(),
+            Some("Muse Wonder 1M High")
         );
         assert_eq!(model_of("codex", "no status here"), None);
         assert_eq!(model_of("unknown-cli", "Opus 5.5 high |"), None);
