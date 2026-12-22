@@ -389,11 +389,12 @@ Check if all issues from $REVIEW_COMBINED were fixed in $TARGET
 repository's [`commands/`](commands/), found through the path agent-tabs
 was built from (`dir` under `[commands]` in the config overrides it). A
 template is an ordinary prompt or a script whose values come from the
-command's arguments and from the config. There are five so far,
+command's arguments and from the config. There are six so far,
 [`commands/plan.txt`](commands/plan.txt),
 [`commands/plan-full.txt`](commands/plan-full.txt) and
 [`commands/implement.txt`](commands/implement.txt) (below),
-[`commands/review.txt`](commands/review.txt) (read-only, below) and
+[`commands/review.txt`](commands/review.txt) (read-only, below),
+[`commands/security-audit.txt`](commands/security-audit.txt) (below) and
 [`commands/review-full.txt`](commands/review-full.txt):
 
 ```text
@@ -480,6 +481,20 @@ Its reports are `read-review-$MODEL_ID.md`,
 so they don't mix with `/review-full`'s `review-*.md`. A bare `/review`
 still goes to the harnesses' own `/review`.
 
+`/security-audit AUDIT_PATH BRANCH [NOTES...]` has every checked model look
+for security issues in all the code under a path, not only in a range, e.g.
+`/security-audit components/audit_log_filter PS-11934-8.4-30c` or
+`/security-audit sql percona/8.4`. Following
+[`commands/security-audit.md`](commands/security-audit.md), each model reads
+the code with git, without a build or tests, and writes one file per issue,
+`S01-<slug>.md` and so on, with two CVSS v3.1 scores (a plain one and an
+Oracle-style one), into its own directory, here
+`/work/LLM-reviews/audit_log_filter-$MODEL_ID` with
+`SECURITY_DIR = "/work/LLM-reviews"` under `[commands.variables]`. Its
+`summary.md` lists the issues; the script waits for it. The directory is
+named after the last part of the path only, and a new run moves the files of
+an earlier one into `old-<time>/` there.
+
 Words after the range are notes for the models, put on the `$NOTES` lines
 after the instructions, e.g. `/review-full percona/8.4..PS-1 Don't build.
 extra/libkmip is already checked` (quotes around the notes are optional).
@@ -498,7 +513,12 @@ and only the prompts it points to use `SOURCE_DIR`.
 
 - `::args` lists one word per argument. In a word, each variable name
   matches part of the argument and the rest is matched literally:
-  `BASE..TARGET` splits `a..b` at its first `..`.
+  `BASE..TARGET` splits `a..b` at its first `..`, and `DIR/NAME` splits a
+  path at its last `/`.
+- `AUDIT_PATH=DIR/NAME` is one argument, shown as `AUDIT_PATH`, that also
+  sets `DIR` and `NAME`, as `dirname` and `basename` split a path: `sql`
+  gives `AUDIT_PATH=sql`, `DIR=.` and `NAME=sql`, and a `/` at the end is
+  dropped. It can also be given as `AUDIT_PATH=sql`.
 - A last word ending in `...` takes the rest of the arguments, so a
   value can be several words: `::args TARGET TASK...`. In brackets,
   `[NOTES...]`, it may be left out, and is empty then.
@@ -710,6 +730,7 @@ coordinator = "opus-5.5"
 REVIEW_DIR = "/work/LLM-reviews/$TARGET"
 PLAN_DIR = "/work/LLM-plans/$TARGET"
 IMPLEMENT_DIR = "/work/LLM-implementations/$BASE_BRANCH"
+SECURITY_DIR = "/work/LLM-reviews"
 
 [[harness]]
 name = "claude"

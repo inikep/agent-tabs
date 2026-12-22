@@ -1,0 +1,24 @@
+::# /security-audit AUDIT_PATH BRANCH [NOTES...]: every checked model looks for security issues in the
+::# code under AUDIT_PATH on BRANCH by reading it, without a worktree, build or tests, and writes
+::# one file per issue, with its CVSS scores, into its own $SECURITY_DIR/NAME-$MODEL_ID directory,
+::# where NAME is the last part of AUDIT_PATH, plus a summary.md that lists them. NOTES go to every model
+::# after the instructions.
+::# SECURITY_DIR comes from [commands.variables] in the config, and security-audit.md sits next to
+::# this file.
+::#
+::# The models read from SOURCE_DIR, the git checkout with BRANCH, by default the directory
+::# agent-tabs runs in. SOURCE_DIR=/path before NOTES changes it.
+::#
+::# Example: /security-audit components/audit_log_filter PS-11934-8.4-30c
+::#
+::# Example: /security-audit sql percona/8.4
+::#
+::# Example: /security-audit storage/innobase/fil percona/8.4 Look only at tablespace import
+::args AUDIT_PATH=DIR/NAME BRANCH [NOTES...]
+
+::send all
+OUTPUT_DIR=$SECURITY_DIR/$NAME-$MODEL_ID
+SUMMARY_FILE=$OUTPUT_DIR/summary.md
+Read instructions from $PROMPT_DIR/security-audit.md
+$NOTES
+::wait-model-files $SUMMARY_FILE

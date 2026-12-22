@@ -229,8 +229,14 @@ fn describe(name: &str, template: &str) -> Template {
     let args = template
         .lines()
         .find(|l| is_args_line(l))
-        .map(|l| l.trim_start()["::args".len()..].trim())
-        .unwrap_or("");
+        .map(|l| {
+            let words: Vec<&str> = l.trim_start()["::args".len()..]
+                .split_whitespace()
+                .map(shown)
+                .collect();
+            words.join(" ")
+        })
+        .unwrap_or_default();
     let usage = format!("/{name} {args}").trim_end().to_string();
     let description = template
         .lines()
@@ -242,6 +248,46 @@ fn describe(name: &str, template: &str) -> Template {
 
 fn is_args_line(line: &str) -> bool {
     is_command(line, "args")
+}
+
+/// An `::args` word as the usage shows it: `AUDIT_PATH` for
+/// `AUDIT_PATH=DIR/NAME`.
+fn shown(word: &str) -> &str {
+    assignment(word).map_or(word, |(name, _)| name)
+}
+
+/// The variables `arg` sets as the `::args` word `word`; None if it doesn't
+/// match. `AUDIT_PATH=DIR/NAME` sets `AUDIT_PATH` to the whole argument, and
+/// `DIR` and `NAME` to its parts. A path splits like `dirname` and `basename`
+/// do it: `sql` is `DIR=.` and `NAME=sql`.
+fn split_arg(word: &str, arg: &str) -> Result<Option<Vec<(String, String)>>, String> {
+    let Some((whole, parts)) = assignment(word) else {
+        return match_parts(word, arg);
+    };
+    let mut set = vec![(whole.to_string(), arg.to_string())];
+    let mut path = arg.to_string();
+    if parts.contains('/') {
+        path.truncate(arg.trim_end_matches('/').len());
+        set[0].1 = path.clone();
+        if !path.is_empty() && !path.contains('/') {
+            path.insert_str(0, "./");
+        }
+    }
+    Ok(match_parts(parts, &path)?.map(|split| {
+        set.extend(split);
+        set
+    }))
+}
+
+fn match_parts(word: &str, arg: &str) -> Result<Option<Vec<(String, String)>>, String> {
+    let (names, pattern) = arg_pattern(word)?;
+    Ok(pattern.captures(arg).map(|captures| {
+        names
+            .into_iter()
+            .enumerate()
+            .map(|(i, var)| (var, captures[i + 1].to_string()))
+            .collect()
+    }))
 }
 
 /// A regex matching one argument for an `::args` word such as
@@ -256,8 +302,12 @@ fn arg_pattern(word: &str) -> Result<(Vec<String>, regex::Regex), String> {
     for (i, m) in found.iter().enumerate() {
         pattern.push_str(&regex::escape(&word[at..m.start()]));
         // Every part but the last is as short as it can be, so `a..b..c`
-        // splits at its first `..`.
-        pattern.push_str(if i + 1 < found.len() { "(.+?)" } else { "(.+)" });
+        // splits at its first `..`; one before a `/` is as long as it can
+        // be, so `DIR/NAME` splits a path at its last `/`.
+        pattern.push_str(match found.get(i + 1) {
+            Some(next) if &word[m.end()..next.start()] != "/" => "(.+?)",
+            _ => "(.+)",
+        });
         at = m.end();
     }
     pattern.push_str(&regex::escape(&word[at..]));
@@ -323,13 +373,13 @@ fn fill(
         .strip_suffix("...")
         .filter(|w| NAME.find(w).is_some_and(|m| m.len() == w.len()))
         .map(str::to_string);
-    // A plain `NAME` word may also be given as `NAME=value`.
+    // A plain `NAME` word, or `NAME=PARTS`, may also be given as `NAME=value`.
     let fixed: Vec<&String> = words[..words.len() - usize::from(rest.is_some())]
         .iter()
         .filter(|word| {
             !args
                 .iter()
-                .any(|arg| assignment(arg).is_some_and(|(v, _)| v == *word))
+                .any(|arg| assignment(arg).is_some_and(|(v, _)| v == shown(word)))
         })
         .collect();
     let (mut named, mut positional, mut rest_words) = (Vec::new(), Vec::new(), Vec::new());
@@ -350,21 +400,19 @@ fn fill(
         if words.is_empty() {
             format!("/{name} takes no arguments other than NAME=value")
         } else {
+            let words: Vec<&str> = words.iter().map(|w| shown(w)).collect();
             format!("usage: /{name} {} [NAME=value…]", words.join(" "))
         }
     };
     if positional.len() != fixed.len() || (rest.is_some() && !optional && rest_words.is_empty()) {
         return Err(usage());
     }
+    let split = |word: &str, arg: &str| {
+        split_arg(word, arg)?.ok_or_else(|| format!("{arg} isn't {}; {}", shown(word), usage()))
+    };
     let mut set: Vec<(String, String)> = Vec::new();
     for (word, arg) in fixed.iter().zip(&positional) {
-        let (names, pattern) = arg_pattern(word)?;
-        let captures = pattern
-            .captures(arg)
-            .ok_or_else(|| format!("{arg} isn't {word}; {}", usage()))?;
-        for (i, var) in names.into_iter().enumerate() {
-            set.push((var, captures[i + 1].to_string()));
-        }
+        set.extend(split(word, arg)?);
     }
     if let Some(rest) = rest {
         let value = rest_words.join(" ");
@@ -377,7 +425,10 @@ fn fill(
     }
     for arg in named {
         let (var, value) = assignment(arg).expect("partitioned by assignment");
-        set.push((var.to_string(), value.to_string()));
+        match words.iter().find(|w| *w != var && shown(w) == var) {
+            Some(word) => set.extend(split(word, value)?),
+            None => set.push((var.to_string(), value.to_string())),
+        }
     }
     // Only the config variables the template needs, directly or through
     // another one, so `PLAN_DIR = "…/$TARGET"` doesn't break a template
@@ -631,6 +682,86 @@ mod tests {
             "/r/PS-2-8.4/read-review2-combined-introduced-Opus-5.5-high.md"
         );
         assert!(CommandsConfig::default().dir().join("review.md").exists());
+    }
+
+    #[test]
+    fn a_security_audit_gives_each_model_a_directory_named_after_the_path() {
+        const AUDIT: &str = include_str!("../commands/security-audit.txt");
+        let config = with_variables(&[("SECURITY_DIR", "/s"), ("PROMPT_DIR", "/p")]);
+        let steps = |args: &[&str]| {
+            let (text, _) = fill(AUDIT, "security-audit", args, &config)
+                .unwrap()
+                .unwrap();
+            parse(&text, &["opus-5.5", "gpt-6"]).unwrap().unwrap()
+        };
+        let audit = steps(&["components/audit_log_filter", "PS-1-8.4", "Skip", "tests"]);
+        assert_eq!(audit.len(), 2);
+        let Command::Send { targets, text } = &audit[0].command else {
+            panic!("{audit:?}");
+        };
+        assert_eq!(targets, &Targets::All);
+        assert!(text.contains("DIR=components\nNAME=audit_log_filter\nBRANCH=PS-1-8.4"));
+        assert!(
+            text.ends_with("Read instructions from $PROMPT_DIR/security-audit.md\nSkip tests"),
+            "{text}"
+        );
+        assert_eq!(
+            audit[1].command.path(Some("GPT-6-high")).unwrap(),
+            "/s/audit_log_filter-GPT-6-high/summary.md"
+        );
+        let deep = steps(&["storage/innobase/fil", "percona/8.4"]);
+        assert_eq!(
+            deep[1].command.path(Some("GPT-6-high")).unwrap(),
+            "/s/fil-GPT-6-high/summary.md"
+        );
+        let top = steps(&["sql", "percona/8.4"]);
+        let Command::Send { text, .. } = &top[0].command else {
+            panic!("{top:?}");
+        };
+        assert!(text.starts_with("AUDIT_PATH=sql\nDIR=.\nNAME=sql\nBRANCH=percona/8.4\n"));
+        assert_eq!(
+            top[1].command.path(Some("GPT-6-high")).unwrap(),
+            "/s/sql-GPT-6-high/summary.md"
+        );
+        assert!(
+            CommandsConfig::default()
+                .dir()
+                .join("security-audit.md")
+                .exists()
+        );
+    }
+
+    #[test]
+    fn a_path_splits_like_dirname_and_basename() {
+        let fill_path = |args: &[&str]| {
+            let template = "::args AUDIT_PATH=DIR/NAME BRANCH\n::send all\naudit $AUDIT_PATH";
+            fill(template, "audit", args, &with_variables(&[])).map(|t| t.unwrap().0)
+        };
+        for (path, dir, name) in [
+            (
+                "components/audit_log_filter",
+                "components",
+                "audit_log_filter",
+            ),
+            ("storage/innobase/fil", "storage/innobase", "fil"),
+            ("sql", ".", "sql"),
+            ("./sql", ".", "sql"),
+            ("sql/", ".", "sql"),
+            ("storage/innobase/", "storage", "innobase"),
+        ] {
+            let whole = path.trim_end_matches('/');
+            let split = format!("AUDIT_PATH={whole}\nDIR={dir}\nNAME={name}\n");
+            let text = fill_path(&[path, "b"]).unwrap();
+            assert!(text.starts_with(&format!("{split}BRANCH=b\n")), "{text}");
+            let text = fill_path(&["b", &format!("AUDIT_PATH={path}")]).unwrap();
+            assert!(text.starts_with(&format!("BRANCH=b\n{split}")), "{text}");
+        }
+        let usage = "usage: /audit AUDIT_PATH BRANCH [NAME=value…]";
+        assert_eq!(fill_path(&["sql"]), Err(usage.into()));
+        assert_eq!(
+            fill_path(&["/", "b"]),
+            Err(format!("/ isn't AUDIT_PATH; {usage}"))
+        );
     }
 
     #[test]
@@ -1031,7 +1162,8 @@ mod tests {
                 "/plan TARGET TASK...",
                 "/plan-full TARGET TASK...",
                 "/review BASE..TARGET [NOTES...]",
-                "/review-full BASE..TARGET [NOTES...]"
+                "/review-full BASE..TARGET [NOTES...]",
+                "/security-audit AUDIT_PATH BRANCH [NOTES...]",
             ]
         );
         let review = describe("review-full", REVIEW);
