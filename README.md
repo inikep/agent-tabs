@@ -693,7 +693,7 @@ reply = "continue"
 [main]
 compare = false
 command = "claude"
-args = ["--print", "--model", "claude-opus-5-5"]
+args = ["--print", "--model", "claude-opus-5-6"]
 auto = true
 quiet_secs = 5
 wait_timeout_secs = 900
@@ -713,7 +713,7 @@ IMPLEMENT_DIR = "/work/LLM-implementations/$BASE_BRANCH"
 [[harness]]
 name = "claude"
 command = "claude"
-args = ["--model", "claude-opus-5-5"]
+args = ["--model", "claude-opus-5-6"]
 
 [[harness]]
 name = "codex"
