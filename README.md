@@ -486,7 +486,9 @@ for security issues in all the code under a path, not only in a range, e.g.
 `/security-audit components/audit_log_filter PS-11934-8.4-30c` or
 `/security-audit sql percona/8.4`. Following
 [`commands/security-audit.md`](commands/security-audit.md), each model reads
-the code with git, without a build or tests, and writes one file per issue,
+the code with git, without a build or tests. It splits the code into areas by
+what they do, audits each in turn, or in parallel with subagents, and then
+what crosses them. It writes one file per issue,
 `S01-<slug>.md` and so on, with two CVSS v3.1 scores (a plain one and an
 Oracle-style one), into its own directory, here
 `/work/LLM-reviews/audit_log_filter-$MODEL_ID` with

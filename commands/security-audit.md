@@ -31,8 +31,28 @@ The audit is read-only:
 The issues are unreported vulnerabilities: keep them in $OUTPUT_DIR. Don't search the
 web for them, and don't post them to Jira, GitHub, Slack or any other service.
 
+Split the code into areas
+- List the files with their line counts first (`git -C $SOURCE_DIR grep -c '' BRANCH --
+  AUDIT_PATH`), and group them into areas by what they do, not by directory or name
+  alone, e.g. for a component: rule parsing and evaluation; log writing and encryption;
+  record formatting; startup, variables, functions and tables; log reading. Use 3 to 8
+  areas of up to about 5000 lines each, more for a larger path, and a single area below
+  about 2000 lines. Every file belongs to exactly one area; tests and generated files
+  need none, but say so in $SUMMARY_FILE.
+- Audit the areas one by one, reading every file of an area in full before the next.
+  If you can start subagents, give each area to its own, in parallel. A subagent
+  doesn't see this file, so give it AUDIT_PATH, BRANCH, SOURCE_DIR, its files, what
+  the other areas are, and the rules here on read-only work, on keeping the issues
+  private and on how to audit. It returns its issues, what it checked and what it
+  didn't read, and writes no files.
+- Then make one pass over what crosses areas: data one area writes and another reads,
+  state and locks they share, the order of startup, reload and shutdown, and a check
+  each area expects the other to make.
+- Number, score and write the issues yourself, after merging those from different
+  areas that have the same root cause.
+
 How to audit
-- List the files first, then the entry points an attacker can reach: SQL statements,
+- In each area, list the entry points an attacker can reach: SQL statements,
   functions and variables, network input, files the server reads or writes, and
   callbacks from other parts of the server. Note the privilege each one needs.
 - Follow untrusted input from each entry point, into code outside AUDIT_PATH when it
@@ -64,13 +84,14 @@ code you quote allows; put an impact you only infer in the reasons, not in the s
 - Compute both with `python3 $CVSS_SKILL_DIR/cvss_tool.py calc <vector>`, not by hand.
 
 Write each issue to $OUTPUT_DIR/S<NN>-<short-slug>.md, e.g.
-S01-filter-json-unbounded-recursion.md, numbered in the order you find them. Format
+S01-filter-json-unbounded-recursion.md, numbered across all areas. Format
 (Markdown; keep the field names exactly):
 
 ---
 id: <MODEL_ID>-S<NN>
 title: <one line, at most 80 chars, states the defect, not the fix>
 branch: <BRANCH> @ <full SHA>
+area: <area name, as in $SUMMARY_FILE, or "cross-area">
 location: <path>:<line>[-<line>] (<function>)
 cwe: <CWE-id and name>
 cvss: <vector> <score> (<rating>)
@@ -115,6 +136,9 @@ issues: <count>
 ## Issues
 <table: id, title, location, cvss score and rating, cvss_oracle score and rating,
 verification, file name; highest cvss first; or "none">
+
+## Areas
+<table: area, its files, lines, lines read, issue ids; a last row for the cross-area pass>
 
 ## Checked and correct
 - <file or area>: <what was checked>
