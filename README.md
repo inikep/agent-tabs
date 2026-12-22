@@ -389,12 +389,13 @@ Check if all issues from $REVIEW_COMBINED were fixed in $TARGET
 repository's [`commands/`](commands/), found through the path agent-tabs
 was built from (`dir` under `[commands]` in the config overrides it). A
 template is an ordinary prompt or a script whose values come from the
-command's arguments and from the config. There are six so far,
+command's arguments and from the config. There are seven so far,
 [`commands/plan.txt`](commands/plan.txt),
 [`commands/plan-full.txt`](commands/plan-full.txt) and
 [`commands/implement.txt`](commands/implement.txt) (below),
 [`commands/review.txt`](commands/review.txt) (read-only, below),
-[`commands/security-audit.txt`](commands/security-audit.txt) (below) and
+[`commands/security-audit.txt`](commands/security-audit.txt) and
+[`commands/security-audit-full.txt`](commands/security-audit-full.txt) (below), and
 [`commands/review-full.txt`](commands/review-full.txt):
 
 ```text
@@ -496,6 +497,17 @@ Oracle-style one), into its own directory, here
 `summary.md` lists the issues; the script waits for it. The directory is
 named after the last part of the path only, and a new run moves the files of
 an earlier one into `old-<time>/` there.
+
+`/security-audit-full AUDIT_PATH BRANCH [NOTES...]` also builds and runs the
+code, following
+[`commands/security-audit-full.md`](commands/security-audit-full.md) on top of
+`security-audit.md` and `environment.md`. Each model works in the same worktree
+as in `/review-full`, `$SOURCE_DIR-$MODEL_ID`, so don't run both at once, and
+makes a debug+ASan build next to it, `$SOURCE_DIR-$MODEL_ID-deb-gcc16-asan`,
+about 25 GB per model. It tests and fuzzes each area, reproduces its issues on
+that server and checks each one again before writing it. The results go to
+`$SECURITY_DIR/NAME-full-$MODEL_ID`, apart from those of `/security-audit`,
+with the reproducers in `repro/`.
 
 Words after the range are notes for the models, put on the `$NOTES` lines
 after the instructions, e.g. `/review-full percona/8.4..PS-1 Don't build.

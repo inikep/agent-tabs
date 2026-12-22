@@ -1,8 +1,8 @@
 ::# /security-audit AUDIT_PATH BRANCH [NOTES...]: every checked model looks for security issues in the
 ::# code under AUDIT_PATH on BRANCH by reading it, without a worktree, build or tests, and writes
 ::# one file per issue, with its CVSS scores, into its own $SECURITY_DIR/NAME-$MODEL_ID directory,
-::# where NAME is the last part of AUDIT_PATH, plus a summary.md that lists them. NOTES go to every model
-::# after the instructions.
+::# where NAME is the last part of AUDIT_PATH, plus a summary.md that lists them. /security-audit-full
+::# also builds and runs the code. NOTES go to every model after the instructions.
 ::# SECURITY_DIR comes from [commands.variables] in the config, and security-audit.md sits next to
 ::# this file.
 ::#

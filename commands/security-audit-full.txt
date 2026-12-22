@@ -1,0 +1,25 @@
+::# /security-audit-full AUDIT_PATH BRANCH [NOTES...]: like /security-audit, but every checked model
+::# also builds BRANCH with debug+ASan in its own worktree, tests and fuzzes the code, and reproduces its
+::# issues on that server. It takes much longer. Each model writes one file per issue, with its CVSS
+::# scores, a summary.md and the reproducers into its own $SECURITY_DIR/NAME-full-$MODEL_ID
+::# directory, where NAME is the last part of AUDIT_PATH. NOTES go to every model after the
+::# instructions. SECURITY_DIR comes from [commands.variables] in the config, and the prompts sit
+::# next to this file.
+::#
+::# The models work from SOURCE_DIR, the git checkout with BRANCH, by default the directory
+::# agent-tabs runs in. SOURCE_DIR=/path before NOTES changes it. They use the same worktrees as
+::# /review-full, SOURCE_DIR-$MODEL_ID, so don't run both at once, and build next to them.
+::#
+::# Example: /security-audit-full components/audit_log_filter PS-11934-8.4-30c
+::#
+::# Example: /security-audit-full components/audit_log_filter PS-11934-8.4-30c Known already: PS-12094, PS-12096
+::args AUDIT_PATH=DIR/NAME BRANCH [NOTES...]
+
+::send all
+OUTPUT_DIR=$SECURITY_DIR/$NAME-full-$MODEL_ID
+SUMMARY_FILE=$OUTPUT_DIR/summary.md
+Read environment rules from $PROMPT_DIR/environment.md
+Read instructions from $PROMPT_DIR/security-audit.md
+Read what this full audit changes in them from $PROMPT_DIR/security-audit-full.md
+$NOTES
+::wait-model-files $SUMMARY_FILE

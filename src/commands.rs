@@ -765,6 +765,34 @@ mod tests {
     }
 
     #[test]
+    fn the_full_security_audit_builds_and_keeps_its_files_apart() {
+        const FULL: &str = include_str!("../commands/security-audit-full.txt");
+        let config = with_variables(&[("SECURITY_DIR", "/s"), ("PROMPT_DIR", "/p")]);
+        let args = ["components/audit_log_filter", "PS-1-8.4"];
+        let (text, _) = fill(FULL, "security-audit-full", &args, &config)
+            .unwrap()
+            .unwrap();
+        let steps = parse(&text, &["opus-5.5", "gpt-6"]).unwrap().unwrap();
+        assert_eq!(steps.len(), 2);
+        let Command::Send { targets, text } = &steps[0].command else {
+            panic!("{steps:?}");
+        };
+        assert_eq!(targets, &Targets::All);
+        for prompt in [
+            "environment.md",
+            "security-audit.md",
+            "security-audit-full.md",
+        ] {
+            assert!(text.contains(&format!("$PROMPT_DIR/{prompt}")), "{text}");
+            assert!(CommandsConfig::default().dir().join(prompt).exists());
+        }
+        assert_eq!(
+            steps[1].command.path(Some("GPT-6-high")).unwrap(),
+            "/s/audit_log_filter-full-GPT-6-high/summary.md"
+        );
+    }
+
+    #[test]
     fn named_arguments_override_the_config() {
         let text = fill_review(&["a..b", "REVIEW_DIR=/tmp/x"])
             .unwrap()
@@ -1164,6 +1192,7 @@ mod tests {
                 "/review BASE..TARGET [NOTES...]",
                 "/review-full BASE..TARGET [NOTES...]",
                 "/security-audit AUDIT_PATH BRANCH [NOTES...]",
+                "/security-audit-full AUDIT_PATH BRANCH [NOTES...]",
             ]
         );
         let review = describe("review-full", REVIEW);
