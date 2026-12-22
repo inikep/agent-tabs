@@ -689,6 +689,7 @@ input_patterns = [
 [[auto_reply]]
 pattern = "(?i)this content can.t be shown"
 reply = "continue"
+dismiss = "(?i)\\benable\\s+daybreak\\b|turn\\s+on\\s+daybreak\\s+for\\s+this\\s+chat"
 
 [main]
 compare = false
@@ -744,10 +745,14 @@ args = ["agent", "--model", "grok-4.7-high"]
 ```
 
 `[[auto_reply]]` sends `reply` by itself to a harness that has been quiet for
-2 seconds, isn't working, and shows `pattern` in the last 15 lines of its
-screen, once until the match leaves those lines; the status line says so.
+2 seconds, isn't working, and shows `pattern` in the last 15 non-blank lines
+of its screen, below any earlier `reply`, once until the match leaves those
+lines; the status line says so. If the screen also shows `dismiss`
+(optional), a dialog whose default choice the reply's Enter would accept,
+agent-tabs presses Esc first and replies once the dialog is gone.
 The default answers codex's "This content can't be shown" refusal with
-`continue`. An `[[auto_reply]]` in the config replaces the default list.
+`continue` and declines its offer to switch to a model with Daybreak. An
+`[[auto_reply]]` in the config replaces the default list.
 
 `models` on a claude harness lists models to try in order. When agent-tabs
 starts, it asks `claude -p --model …` for a one-word answer with each model

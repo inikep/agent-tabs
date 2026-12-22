@@ -21,7 +21,7 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::clipboard::Clipboard;
 use crate::composer::{Composer, ComposerAction};
-use crate::config::{Config, Harness};
+use crate::config::{AutoReplyRule, Config, Harness};
 use crate::keys;
 use crate::pane::{Pane, Size, Status};
 use crate::render::draw_term;
@@ -31,6 +31,9 @@ use crate::script::{Command, Step, Targets};
 const BUSY_WINDOW: Duration = Duration::from_millis(1500);
 /// How long a harness must be quiet before it gets an `[[auto_reply]]`.
 const AUTO_REPLY_QUIET: Duration = Duration::from_secs(2);
+/// How many of a screen's last lines with text an `[[auto_reply]]` pattern
+/// is looked for in.
+const AUTO_REPLY_LINES: usize = 15;
 const SHUTDOWN_GRACE: Duration = Duration::from_millis(1500);
 /// How long after starting a harness its first prompt waits for its model
 /// to show on the screen.
@@ -94,10 +97,13 @@ pub struct App {
     opened_link: Option<String>,
     inputs: regex::RegexSet,
     working: regex::RegexSet,
-    auto_replies: Vec<(regex::Regex, String)>,
+    auto_replies: Vec<AutoReplyRule>,
     /// Per harness: whether it got an auto reply for the screen it shows,
     /// so it gets one reply until the match leaves its screen.
     auto_replied: Vec<bool>,
+    /// Per harness: whether Esc was sent to the dialog it shows over a
+    /// refusal, so it gets one until the dialog closes.
+    auto_dismissed: Vec<bool>,
     last_auto_check: Instant,
     main_scroll: u16,
     main_unseen: bool,
@@ -568,6 +574,7 @@ impl App {
             working: regex::RegexSet::empty(),
             auto_replies: Vec::new(),
             auto_replied: Vec::new(),
+            auto_dismissed: Vec::new(),
             last_auto_check: Instant::now(),
             main_scroll: 0,
             main_unseen: false,
@@ -586,8 +593,9 @@ impl App {
         app.dialogs = app.config.dialog_regexes()?;
         app.inputs = app.config.input_regex()?;
         app.working = app.config.working_regex()?;
-        app.auto_replies = app.config.auto_reply_regexes()?;
+        app.auto_replies = app.config.auto_reply_rules()?;
         app.auto_replied = vec![false; app.config.harnesses.len()];
+        app.auto_dismissed = vec![false; app.config.harnesses.len()];
         app.model_patterns = app
             .config
             .harnesses
@@ -777,28 +785,42 @@ impl App {
 
     /// Sends the `[[auto_reply]]` reply to each harness that is done
     /// working and shows its pattern near the bottom of its screen, once
-    /// per match. Returns whether it sent any.
+    /// per match. A dialog matching the rule's `dismiss` gets Esc instead,
+    /// and the reply waits until it's gone. Returns whether it sent any.
     fn auto_reply(&mut self) -> bool {
         let mut sent = Vec::new();
         for i in 0..self.panes.len() {
             if !matches!(self.panes[i].status(), Status::Running) {
                 continue;
             }
-            let tail = self.panes[i].screen_tail(15);
-            let Some(reply) = self
+            let screen = self.panes[i].screen_text();
+            let Some((reply, dialog)) = self
                 .auto_replies
                 .iter()
-                .find(|(re, _)| re.is_match(&tail))
-                .map(|(_, reply)| reply.clone())
+                .find(|r| r.pattern.is_match(&unanswered_tail(&screen, &r.reply)))
+                .map(|r| {
+                    let dialog = r.dismiss.as_ref().is_some_and(|d| d.is_match(&screen));
+                    (r.reply.clone(), dialog)
+                })
             else {
                 self.auto_replied[i] = false;
+                self.auto_dismissed[i] = false;
                 continue;
             };
+            if !dialog {
+                self.auto_dismissed[i] = false;
+            }
             if self.auto_replied[i]
+                || self.auto_dismissed[i]
                 || !self.panes[i].ready_for_prompt()
                 || self.panes[i].is_busy(AUTO_REPLY_QUIET)
                 || self.still_working(i)
             {
+                continue;
+            }
+            if dialog {
+                self.auto_dismissed[i] = true;
+                self.panes[i].write(b"\x1b");
                 continue;
             }
             self.auto_replied[i] = true;
@@ -3618,6 +3640,20 @@ impl App {
     }
 }
 
+/// The end of `screen` that an `[[auto_reply]]` pattern is looked for in:
+/// its last lines with text, as codex leaves a gap above its prompt box, from
+/// after the last `reply` sent, so a refusal already answered isn't answered
+/// again.
+fn unanswered_tail(screen: &str, reply: &str) -> String {
+    let lines: Vec<&str> = screen.lines().filter(|l| !l.trim().is_empty()).collect();
+    let tail = &lines[lines.len().saturating_sub(AUTO_REPLY_LINES)..];
+    let answered = tail
+        .iter()
+        .rposition(|l| l.trim_start_matches(['›', '>', '❯', ' ']).trim_end() == reply)
+        .map_or(0, |i| i + 1);
+    tail[answered..].join("\n")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -4153,6 +4189,44 @@ mod tests {
         thread::sleep(AUTO_REPLY_QUIET);
         assert!(!app.auto_reply(), "one reply while the match is on screen");
         assert!(!screen(app.pane(1)).contains("continue"));
+    }
+
+    #[test]
+    fn a_dialog_over_a_refusal_is_closed_before_the_auto_reply() {
+        let refusal = "This content can’t be shown\\r\\n";
+        let dialog = "1. Switch to gpt-6-sol and enable Daybreak";
+        let script = format!(
+            "stty raw -echo; printf '\\033[?2004h{refusal}{dialog}'; \
+             k=$(dd bs=1 count=1 2>/dev/null | od -An -tx1); stty sane; \
+             printf '\\033[2J\\033[Hkey:%s\\r\\n{refusal}' \"$k\"; {ECHO_LOOP}"
+        );
+        let stuck = format!("printf '\\033[?2004h{refusal}{dialog}\\r\\n'; {ECHO_LOOP}");
+        let mut app = app_with(vec![
+            script_harness("codex", &script),
+            script_harness("stuck", &stuck),
+        ]);
+        wait_for(app.pane(0), "enable Daybreak");
+        wait_for(app.pane(1), "enable Daybreak");
+        thread::sleep(AUTO_REPLY_QUIET);
+        assert!(!app.auto_reply(), "Esc, not the reply, while it's open");
+        wait_for(app.pane(0), "key: 1b");
+        thread::sleep(AUTO_REPLY_QUIET);
+        assert!(app.auto_reply());
+        wait_for(app.pane(0), "got:continue");
+        assert!(!screen(app.pane(1)).contains("got:"), "still open");
+    }
+
+    #[test]
+    fn a_refusal_counts_until_its_reply_wherever_it_is_on_the_screen() {
+        let gap = "\n".repeat(40);
+        let refused = format!("› hi\n\nⓘ This content can’t be shown\n{gap}› Ask Codex");
+        assert!(unanswered_tail(&refused, "continue").contains("be shown"));
+        let done = format!("ⓘ This content can’t be shown\n\n› continue\n\n• Done.\n{gap}› Ask");
+        assert!(!unanswered_tail(&done, "continue").contains("be shown"));
+        let again = format!("› continue\n\nⓘ This content can’t be shown\n{gap}› Ask Codex");
+        assert!(unanswered_tail(&again, "continue").contains("be shown"));
+        let old = format!("This content can’t be shown\n{}", "• work\n".repeat(15));
+        assert!(!unanswered_tail(&old, "continue").contains("be shown"));
     }
 
     #[test]

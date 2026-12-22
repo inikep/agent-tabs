@@ -361,6 +361,17 @@ pub struct Config {
 pub struct AutoReply {
     pub pattern: String,
     pub reply: String,
+    /// A dialog the harness may open over its prompt box: Esc closes it
+    /// first, since the reply's Enter would accept its default choice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dismiss: Option<String>,
+}
+
+/// An `AutoReply` with its patterns compiled.
+pub struct AutoReplyRule {
+    pub pattern: regex::Regex,
+    pub reply: String,
+    pub dismiss: Option<regex::Regex>,
 }
 
 pub fn default_auto_replies() -> Vec<AutoReply> {
@@ -368,6 +379,8 @@ pub fn default_auto_replies() -> Vec<AutoReply> {
         // codex, when it refuses a request it takes for a cybersecurity one.
         pattern: r"(?i)this content can.t be shown".into(),
         reply: "continue".into(),
+        // Its offer to go on with another model, the default choice.
+        dismiss: Some(r"(?i)\benable\s+daybreak\b|turn\s+on\s+daybreak\s+for\s+this\s+chat".into()),
     }]
 }
 
@@ -508,7 +521,7 @@ impl Config {
         self.dialog_regex()?;
         self.input_regex()?;
         self.working_regex()?;
-        self.auto_reply_regexes()?;
+        self.auto_reply_rules()?;
         self.commands.validate()?;
         let mut seen = std::collections::HashSet::new();
         for h in &self.harnesses {
@@ -620,13 +633,22 @@ impl Config {
         regex::RegexSet::new(&self.working_patterns).context("invalid working_patterns")
     }
 
-    pub fn auto_reply_regexes(&self) -> Result<Vec<(regex::Regex, String)>> {
+    pub fn auto_reply_rules(&self) -> Result<Vec<AutoReplyRule>> {
+        let regex = |name: &str, p: &str| {
+            regex::Regex::new(p).with_context(|| format!("invalid auto_reply {name} {p:?}"))
+        };
         self.auto_replies
             .iter()
             .map(|a| {
-                let re = regex::Regex::new(&a.pattern)
-                    .with_context(|| format!("invalid auto_reply pattern {:?}", a.pattern))?;
-                Ok((re, a.reply.clone()))
+                Ok(AutoReplyRule {
+                    pattern: regex("pattern", &a.pattern)?,
+                    reply: a.reply.clone(),
+                    dismiss: a
+                        .dismiss
+                        .as_deref()
+                        .map(|p| regex("dismiss", p))
+                        .transpose()?,
+                })
             })
             .collect()
     }
@@ -723,10 +745,13 @@ mod tests {
 
     #[test]
     fn auto_replies_continue_after_codex_refuses() {
-        let replies = Config::default().auto_reply_regexes().unwrap();
-        let screen = " This content can’t be shown\n  Daybreak isn’t available for Astra.";
-        let (_, reply) = replies.iter().find(|(re, _)| re.is_match(screen)).unwrap();
-        assert_eq!(reply, "continue");
+        let rules = Config::default().auto_reply_rules().unwrap();
+        let screen = " This content can’t be shown\n  This model doesn’t support Daybreak Blue. You can switch models for authorized security work.\n  If you’re doing authorized security work, apply for Daybreak to get broader access.";
+        let rule = rules.iter().find(|r| r.pattern.is_match(screen)).unwrap();
+        assert_eq!(rule.reply, "continue");
+        let dismiss = rule.dismiss.as_ref().unwrap();
+        assert!(!dismiss.is_match(screen), "the refusal alone is no dialog");
+        assert!(dismiss.is_match("› 1. Switch to gpt-6-sol and enable\n     Daybreak"));
         let config: Config = toml::from_str(
             "[[auto_reply]]\npattern = \"Retry\\\\?\"\nreply = \"yes\"\n[[harness]]\nname = \"a\"\ncommand = \"a\"",
         )
@@ -736,7 +761,9 @@ mod tests {
             1,
             "the config's list replaces the default"
         );
-        assert!(config.auto_reply_regexes().unwrap()[0].0.is_match("Retry?"));
+        let rule = &config.auto_reply_rules().unwrap()[0];
+        assert!(rule.pattern.is_match("Retry?"));
+        assert!(rule.dismiss.is_none());
         let bad: Config = toml::from_str(
             "[[auto_reply]]\npattern = \"(\"\nreply = \"x\"\n[[harness]]\nname = \"a\"\ncommand = \"a\"",
         )
