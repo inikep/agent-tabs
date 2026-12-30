@@ -542,7 +542,7 @@ and only the prompts it points to use `SOURCE_DIR`.
 - Arguments written as `NAME=value` set or override any variable, e.g.
   `/review-full percona/8.4..PS-1 REVIEW_DIR=/tmp/reviews`. An argument whose
   word is a plain name can be given that way too, in any order:
-  `/implement PLAN=/x.md BASE_BRANCH=PS-1-trunk`.
+  `/implement PLAN_FILE=/x.md BASE_BRANCH=PS-1-trunk`.
 - `$COORDINATOR` is the harness that coordinates the others, here the one
   that merges the reviews: `coordinator` under `[commands]`, `opus-5.5` by
   default, or `COORDINATOR=gpt-6` after `/review-full` for one run. Since the
@@ -598,7 +598,7 @@ In $OUTPUT_FILE create a plan to $TASK
 
 and so on.
 
-`/implement BASE_BRANCH PLAN [NOTES...]` runs in three steps, with its
+`/implement BASE_BRANCH PLAN_FILE [NOTES...]` runs in three steps, with its
 files in `$IMPLEMENT_DIR` (`IMPLEMENT_DIR =
 "/work/LLM-implementations/$BASE_BRANCH"` under `[commands.variables]`):
 
@@ -629,11 +629,11 @@ it was on stays as it is), and their own build dir next to it.
 
 `/implement PS-11299-trunk
 /work/LLM-plans/PS-11299-port-vector-to-26.07/plan5-Opus-5.5-high.md`, or the
-same with `BASE_BRANCH=` and `PLAN=`, sends to every checked model
+same with `BASE_BRANCH=` and `PLAN_FILE=`, sends to every checked model
 
 ```text
 BASE_BRANCH=PS-11299-trunk
-PLAN=/work/LLM-plans/PS-11299-port-vector-to-26.07/plan5-Opus-5.5-high.md
+PLAN_FILE=/work/LLM-plans/PS-11299-port-vector-to-26.07/plan5-Opus-5.5-high.md
 IMPLEMENT_DIR=/work/LLM-implementations/$BASE_BRANCH
 PROMPT_DIR=/work/review/agent-tabs/commands
 OUTPUT_FILE=$IMPLEMENT_DIR/implement-$MODEL_ID.md

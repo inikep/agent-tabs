@@ -1,12 +1,12 @@
 Required variables (the caller must set these):
 MODEL_ID=<Model-X.Y-level>          # your own model, version and reasoning level, e.g. Opus-5.5-high
 BASE_BRANCH=<branch>                # the branch the implementations are built on, e.g. PS-11299-trunk
-PLAN=<plan file>                    # the plan they implement
+PLAN_FILE=<plan file>               # the plan they implement
 COMPARE_FILE=<comparison path>      # from implement-compare.md, e.g. /work/LLM-implementations/PS-11299-trunk/compare-opus-5.5.md
 OUTPUT_FILE=<summary path>          # e.g. /work/LLM-implementations/PS-11299-trunk/final-opus-5.5.md
 
 Default variables (used unless the caller sets them):
-BRANCH=$BASE_BRANCH-$MODEL_ID       # your own branch from implement.md, if you implemented PLAN
+BRANCH=$BASE_BRANCH-$MODEL_ID       # your own branch from implement.md, if you implemented PLAN_FILE
 FINAL_BRANCH=$BASE_BRANCH-final     # the improved branch, created on START
 START=<the best branch>             # picked below
 SOURCE_DIR=$PWD                     # git checkout with BASE_BRANCH and the models' branches
@@ -62,7 +62,7 @@ model: <MODEL_ID> (improve)
 branch: <FINAL_BRANCH> @ <full SHA>
 from: <START> @ <full SHA>
 base: <BASE_BRANCH> @ <full SHA>
-plan: <PLAN>
+plan: <PLAN_FILE>
 comparison: <COMPARE_FILE>
 started: <YYYY-MM-DD HH:MM:SS TZ, when you received the prompt>
 finished: <YYYY-MM-DD HH:MM:SS TZ, when you wrote the summary>
@@ -73,13 +73,13 @@ tests_run: <exact MTR/gunit commands and pass/fail counts, or "none">
 ---
 
 ## Commits
-- <short SHA> <subject>: <what it does, which PLAN step, and what you changed in it>
+- <short SHA> <subject>: <what it does, which PLAN_FILE step, and what you changed in it>
 
 ## Improvements
 - <each item from the comparison's "## Improvements">: done (<commit>) | skipped (why)
 
 ## Deviations
-- <where you departed from the comparison or PLAN, and why; or "none">
+- <where you departed from the comparison or PLAN_FILE, and why; or "none">
 
 ## Not done
-- <anything in PLAN that is still not implemented or not tested, and why; or "none">
+- <anything in PLAN_FILE that is still not implemented or not tested, and why; or "none">

@@ -918,17 +918,17 @@ mod tests {
         let by_position = fill_implement(&["PS-1-trunk", "/plans/plan5.md"])
             .unwrap()
             .unwrap();
-        let by_name = fill_implement(&["BASE_BRANCH=PS-1-trunk", "PLAN=/plans/plan5.md"])
+        let by_name = fill_implement(&["BASE_BRANCH=PS-1-trunk", "PLAN_FILE=/plans/plan5.md"])
             .unwrap()
             .unwrap();
         assert_eq!(by_position, by_name);
-        let mixed = fill_implement(&["PS-1-trunk", "PLAN=/plans/plan5.md"])
+        let mixed = fill_implement(&["PS-1-trunk", "PLAN_FILE=/plans/plan5.md"])
             .unwrap()
             .unwrap();
         assert_eq!(mixed, by_name);
         assert!(
             by_name.starts_with(
-                "BASE_BRANCH=PS-1-trunk\nPLAN=/plans/plan5.md\nIMPLEMENT_DIR=/i/$BASE_BRANCH\nPROMPT_DIR=/p\n::#"
+                "BASE_BRANCH=PS-1-trunk\nPLAN_FILE=/plans/plan5.md\nIMPLEMENT_DIR=/i/$BASE_BRANCH\nPROMPT_DIR=/p\n::#"
             ),
             "{by_name}"
         );
@@ -971,11 +971,11 @@ mod tests {
             ]
         );
 
-        let text = fill_implement(&["PLAN=/x.md", "PS-1-trunk", "Don't", "build"])
+        let text = fill_implement(&["PLAN_FILE=/x.md", "PS-1-trunk", "Don't", "build"])
             .unwrap()
             .unwrap();
         assert!(
-            text.starts_with("BASE_BRANCH=PS-1-trunk\nPLAN=/x.md\n"),
+            text.starts_with("BASE_BRANCH=PS-1-trunk\nPLAN_FILE=/x.md\n"),
             "{text}"
         );
         assert!(
@@ -983,8 +983,8 @@ mod tests {
             "{text}"
         );
         assert_eq!(
-            fill_implement(&["PLAN=/x.md"]),
-            Err("usage: /implement BASE_BRANCH PLAN [NOTES...] [NAME=value…]".into())
+            fill_implement(&["PLAN_FILE=/x.md"]),
+            Err("usage: /implement BASE_BRANCH PLAN_FILE [NOTES...] [NAME=value…]".into())
         );
     }
 
@@ -1186,7 +1186,7 @@ mod tests {
         assert_eq!(
             names,
             [
-                "/implement BASE_BRANCH PLAN [NOTES...]",
+                "/implement BASE_BRANCH PLAN_FILE [NOTES...]",
                 "/plan PLAN_NAME TASK...",
                 "/plan-full PLAN_NAME TASK...",
                 "/review BASE..TARGET [NOTES...]",
