@@ -1,17 +1,20 @@
-::# /implement BASE_BRANCH PLAN_FILE [NOTES...]: every checked model creates its own branch
-::# BASE_BRANCH-MODEL_ID on top of BASE_BRANCH and implements PLAN_FILE there, following implement.md
-::# next to this file. The coordinator then compares the branches and builds BASE_BRANCH-final
+::# /implement TASK_BRANCH PLAN_FILE [NOTES...]: every checked model creates its own branch
+::# TASK_BRANCH-MODEL_ID on top of TASK_BRANCH and implements PLAN_FILE there, following implement.md
+::# next to this file. The coordinator then compares the branches and builds TASK_BRANCH-final
 ::# on the best one, improved from the comparison. Both arguments may also be given as
-::# BASE_BRANCH=… PLAN_FILE=…; NOTES go to every model after the instructions. IMPLEMENT_DIR, where
+::# TASK_BRANCH=… PLAN_FILE=…; NOTES go to every model after the instructions. IMPLEMENT_DIR, where
 ::# the summaries and the comparison go, comes from [commands.variables] in the config.
 ::#
-::# The models work from SOURCE_DIR, the git checkout with BASE_BRANCH, by default the directory
+::# TASK_BRANCH is a new branch that you create for this work before running /implement, e.g.
+::# `git branch PS-12000-8.4 8.4`. The models only branch from it; they never create or change it.
+::#
+::# The models work from SOURCE_DIR, the git checkout with TASK_BRANCH, by default the directory
 ::# agent-tabs runs in. SOURCE_DIR=/path before NOTES changes it.
 ::#
 ::# Example: /implement PS-12000-8.4 /work/LLM-plans/PS-12000/plan2-final-Opus-5.5-high.md
 ::#
 ::# Example: /implement PS-11299-trunk PLAN_FILE=/work/LLM-plans/PS-11299-port-vector/plan5-Opus-5.5-high.md
-::args BASE_BRANCH PLAN_FILE [NOTES...]
+::args TASK_BRANCH PLAN_FILE [NOTES...]
 
 ::# 1. Every model implements the plan on its own branch
 ::send all

@@ -1,13 +1,13 @@
 Required variables (the caller must set these):
 MODEL_ID=<Model-X.Y-level>          # your own model, version and reasoning level, e.g. Opus-5.5-high
-BASE_BRANCH=<branch>                # the branch the implementations are built on, e.g. PS-11299-trunk
+TASK_BRANCH=<branch>                # the branch the implementations are built on, e.g. PS-11299-trunk
 PLAN_FILE=<plan file>               # the plan they implement
 IMPLEMENT_FILES=<summary files or glob>  # each model's summary from implement.md, e.g. /work/LLM-implementations/PS-11299-trunk/implement-*.md
 OUTPUT_FILE=<report path>           # the comparison, e.g. /work/LLM-implementations/PS-11299-trunk/compare-opus-5.5.md
 
 Default variables (used unless the caller sets them):
-BRANCH=$BASE_BRANCH-$MODEL_ID       # your own branch from implement.md, if you implemented PLAN_FILE
-SOURCE_DIR=$PWD                     # git checkout with BASE_BRANCH and the models' branches
+BRANCH=$TASK_BRANCH-$MODEL_ID       # your own branch from implement.md, if you implemented PLAN_FILE
+SOURCE_DIR=$PWD                     # git checkout with TASK_BRANCH and the models' branches
 PROMPT_DIR=<the directory of this file>  # where implement.md and environment.md are
 WORKTREE_DIR=$SOURCE_DIR-$MODEL_ID  # your own git worktree
 BUILD_DIR=$SOURCE_DIR-$MODEL_ID-deb-gcc16-rocks  # your own build dir
@@ -15,7 +15,7 @@ BUILD_DIR=$SOURCE_DIR-$MODEL_ID-deb-gcc16-rocks  # your own build dir
 If a required variable is missing, stop and ask for it.
 
 Compare the implementations of PLAN_FILE summarized in $IMPLEMENT_FILES and write the
-comparison to $OUTPUT_FILE. Each model created its own branch on top of BASE_BRANCH
+comparison to $OUTPUT_FILE. Each model created its own branch on top of TASK_BRANCH
 by $PROMPT_DIR/implement.md, and its summary follows that file's format and names
 the branch under `branch:`. The next step picks the best branch as the base for
 the final implementation and improves it using this comparison, so say clearly which
@@ -29,10 +29,10 @@ Environment rules: those in $PROMPT_DIR/environment.md, except that this step is
 read-only:
 - Don't create, switch or change any worktree, branch, commit or build dir, your
   own $WORKTREE_DIR, BRANCH and $BUILD_DIR included, and don't build or run tests.
-- Read code without a worktree: `git -C $SOURCE_DIR diff BASE_BRANCH...<branch>`,
-  `git -C $SOURCE_DIR log BASE_BRANCH..<branch>`, `git -C $SOURCE_DIR show <branch>:path`.
+- Read code without a worktree: `git -C $SOURCE_DIR diff TASK_BRANCH...<branch>`,
+  `git -C $SOURCE_DIR log TASK_BRANCH..<branch>`, `git -C $SOURCE_DIR show <branch>:path`.
 - Check that each summary's branch exists, is at the SHA the summary gives, and is
-  built on BASE_BRANCH (`git -C $SOURCE_DIR merge-base --is-ancestor BASE_BRANCH <branch>`).
+  built on TASK_BRANCH (`git -C $SOURCE_DIR merge-base --is-ancestor TASK_BRANCH <branch>`).
   Note any mismatch; compare the branch as it is, not as the summary says.
 
 For each branch
@@ -43,7 +43,7 @@ For each branch
 3. Tests: what it adds, whether they cover the changed behaviour, and whether its
    reported results look complete and consistent with the code; flag any that
    look doubtful for the next step to re-run.
-4. Code: size and focus of the diff, fit with the surrounding code and BASE_BRANCH's
+4. Code: size and focus of the diff, fit with the surrounding code and TASK_BRANCH's
    style, and its commits (logical steps, each building, with the `Implemented by`
    trailer).
 
@@ -51,7 +51,7 @@ The comparison (keep the field names exactly)
 
 ---
 model: <MODEL_ID> (compare)
-base: <BASE_BRANCH> @ <full SHA>
+base: <TASK_BRANCH> @ <full SHA>
 plan: <PLAN_FILE>
 branches: <branch @ short SHA, comma-separated, one per summary>
 best: <the branch to use as the base>
