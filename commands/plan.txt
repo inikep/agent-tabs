@@ -1,11 +1,11 @@
-::# /plan TARGET TASK...: every checked model plans TASK into its own file, then the coordinator
+::# /plan PLAN_NAME TASK...: every checked model plans TASK into its own file, then the coordinator
 ::# picks the best plan as a base and improves it using all plans. /plan-full refines the plans
 ::# in more steps. PLAN_DIR comes from [commands.variables] in the config.
 ::#
 ::# Example: /plan PS-12000 implement https://perconadev.atlassian.net/browse/PS-12000
 ::#
 ::# Example: /plan PS-11940-merge-26.10 implement option B PLAN_DIR=/tmp/plans
-::args TARGET TASK...
+::args PLAN_NAME TASK...
 
 ::# 1. Every model writes its own plan
 ::send all

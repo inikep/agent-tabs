@@ -363,7 +363,7 @@ fn fill(
         return Ok(None);
     }
     // A last word `NAME...` takes the rest of the arguments, e.g. a task
-    // in words: `::args TARGET TASK...`; in brackets, `[NOTES...]`, it may
+    // in words: `::args PLAN_NAME TASK...`; in brackets, `[NOTES...]`, it may
     // be left out.
     let last = words.last().map(String::as_str).unwrap_or("");
     let optional = last.starts_with('[') && last.ends_with(']');
@@ -431,8 +431,8 @@ fn fill(
         }
     }
     // Only the config variables the template needs, directly or through
-    // another one, so `PLAN_DIR = "…/$TARGET"` doesn't break a template
-    // without TARGET.
+    // another one, so `PLAN_DIR = "…/$PLAN_NAME"` doesn't break a template
+    // without PLAN_NAME.
     let mut needed: HashSet<String> = lines
         .iter()
         .filter(|l| !l.trim_start().starts_with("::#"))
@@ -860,13 +860,13 @@ mod tests {
     #[test]
     fn a_last_word_with_dots_takes_the_rest() {
         const PLAN: &str = include_str!("../commands/plan-full.txt");
-        let config = with_variables(&[("PLAN_DIR", "/p/$TARGET")]);
+        let config = with_variables(&[("PLAN_DIR", "/p/$PLAN_NAME")]);
         let fill_plan = |args: &[&str]| fill(PLAN, "plan-full", args, &config);
         let (text, added) = fill_plan(&["PS-1", "PLAN_DIR=/x", "implement", "option", "B"])
             .unwrap()
             .unwrap();
         assert!(
-            text.starts_with("TARGET=PS-1\nTASK=implement option B\nPLAN_DIR=/x\n"),
+            text.starts_with("PLAN_NAME=PS-1\nTASK=implement option B\nPLAN_DIR=/x\n"),
             "{text}"
         );
         assert_eq!(added, 3);
@@ -882,7 +882,7 @@ mod tests {
         assert_eq!(steps[9].command.path(Some("M")).unwrap(), "/x/plan5-M.md");
         let (text, _) = fill_plan(&["PS-1", "use", "X=1"]).unwrap().unwrap();
         assert!(text.contains("\nTASK=use X=1\n"), "{text}");
-        let usage = "usage: /plan-full TARGET TASK... [NAME=value…]";
+        let usage = "usage: /plan-full PLAN_NAME TASK... [NAME=value…]";
         assert_eq!(fill_plan(&["PS-1"]), Err(usage.into()));
         assert_eq!(fill_plan(&["PS-1", "A=1"]), Err(usage.into()));
         assert_eq!(fill_plan(&[]), Ok(None));
@@ -891,7 +891,7 @@ mod tests {
     #[test]
     fn plan_has_the_coordinator_improve_the_best_plan() {
         const PLAN: &str = include_str!("../commands/plan.txt");
-        let config = with_variables(&[("PLAN_DIR", "/p/$TARGET")]);
+        let config = with_variables(&[("PLAN_DIR", "/p/$PLAN_NAME")]);
         let (text, _) = fill(PLAN, "plan", &["PS-1", "do", "it"], &config)
             .unwrap()
             .unwrap();
@@ -993,7 +993,7 @@ mod tests {
         const IMPLEMENT: &str = include_str!("../commands/implement.txt");
         let config = with_variables(&[
             ("REVIEW_DIR", "/r/$TARGET"),
-            ("PLAN_DIR", "/p/$TARGET"),
+            ("PLAN_DIR", "/p/$PLAN_NAME"),
             ("SUB", "$PLAN_DIR/sub"),
             ("IMPLEMENT_DIR", "/i/$BASE_BRANCH"),
         ]);
@@ -1004,11 +1004,11 @@ mod tests {
             !text.contains("REVIEW_DIR") && !text.contains("PLAN_DIR"),
             "{text}"
         );
-        let (text, _) = fill("::send all\nsee $SUB", "t", &["TARGET=PS-1"], &config)
+        let (text, _) = fill("::send all\nsee $SUB", "t", &["PLAN_NAME=PS-1"], &config)
             .unwrap()
             .unwrap();
         assert!(
-            text.starts_with("TARGET=PS-1\nPLAN_DIR=/p/$TARGET\nSUB=$PLAN_DIR/sub\n::send"),
+            text.starts_with("PLAN_NAME=PS-1\nPLAN_DIR=/p/$PLAN_NAME\nSUB=$PLAN_DIR/sub\n::send"),
             "only what $SUB needs: {text}"
         );
     }
@@ -1187,8 +1187,8 @@ mod tests {
             names,
             [
                 "/implement BASE_BRANCH PLAN [NOTES...]",
-                "/plan TARGET TASK...",
-                "/plan-full TARGET TASK...",
+                "/plan PLAN_NAME TASK...",
+                "/plan-full PLAN_NAME TASK...",
                 "/review BASE..TARGET [NOTES...]",
                 "/review-full BASE..TARGET [NOTES...]",
                 "/security-audit AUDIT_PATH BRANCH [NOTES...]",

@@ -534,7 +534,7 @@ and only the prompts it points to use `SOURCE_DIR`.
   gives `AUDIT_PATH=sql`, `DIR=.` and `NAME=sql`, and a `/` at the end is
   dropped. It can also be given as `AUDIT_PATH=sql`.
 - A last word ending in `...` takes the rest of the arguments, so a
-  value can be several words: `::args TARGET TASK...`. In brackets,
+  value can be several words: `::args PLAN_NAME TASK...`. In brackets,
   `[NOTES...]`, it may be left out, and is empty then.
 - A line that is only `$NAME`, for a variable from the arguments or the
   config, is replaced by its value, or by nothing when it's empty, and a
@@ -551,8 +551,8 @@ and only the prompts it points to use `SOURCE_DIR`.
 - `[commands.variables]` come after the arguments, in the order written,
   so a value can use `$TARGET` or a variable above it. A template gets only
   those it uses, directly or through another variable, so `PLAN_DIR =
-  "/work/LLM-plans/$TARGET"` doesn't get in the way of `/implement`, which
-  has no `TARGET`.
+  "/work/LLM-plans/$PLAN_NAME"` doesn't get in the way of `/implement`, which
+  has no `PLAN_NAME`.
 - A `$NAME` that the template uses and nothing sets (not an argument, the
   config, a `NAME=value` line in the template, `MODEL_ID` or the
   environment) is an error, so a missing `REVIEW_DIR` isn't sent to the
@@ -568,8 +568,8 @@ and only the prompts it points to use `SOURCE_DIR`.
   show the commands or quit agent-tabs; a harness's own `/help` or `/exit`
   still works in its tab.
 
-`/plan TARGET TASK...` has every checked model plan the task in
-`$PLAN_DIR/plan-$MODEL_ID.md` (`PLAN_DIR = "/work/LLM-plans/$TARGET"` under
+`/plan PLAN_NAME TASK...` has every checked model plan the task in
+`$PLAN_DIR/plan-$MODEL_ID.md` (`PLAN_DIR = "/work/LLM-plans/$PLAN_NAME"` under
 `[commands.variables]`), then has `$COORDINATOR` pick the best plan as a
 base and improve it using the other plans, into
 `$PLAN_DIR/plan2-final-$MODEL_ID.md` with its own `MODEL_ID`, and rank the
@@ -578,7 +578,7 @@ first plan ends with its `started:`, `finished:` and `duration:` for that.
 Every step tells the models not to build or run tests or the server, but to
 plan from the code and git history only; so does `/plan-full`.
 
-`/plan-full TARGET TASK...` takes longer: after the first plans, every
+`/plan-full PLAN_NAME TASK...` takes longer: after the first plans, every
 checked model improves its plan from all plans, compares the improved
 plans, improves its plan from the comparisons, and finally picks the best
 plan as a base and improves it, each step into its own files: `plan1-`,
@@ -587,9 +587,9 @@ plan as a base and improves it, each step into its own files: `plan1-`,
 `[commands.variables]`,
 
 ```text
-TARGET=PS-11940-merge-26.10
+PLAN_NAME=PS-11940-merge-26.10
 TASK=implement option B
-PLAN_DIR=/work/LLM-plans/$TARGET
+PLAN_DIR=/work/LLM-plans/$PLAN_NAME
 OUTPUT_FILE=$PLAN_DIR/plan-$MODEL_ID.md
 Don't build, and don't run tests or the server; plan from the code and git history only.
 Before anything else, record the start time with `date '+%F %T %Z'`. End the plan with ...
@@ -742,7 +742,7 @@ coordinator = "opus-5.5"
 
 [commands.variables]
 REVIEW_DIR = "/work/LLM-reviews/$TARGET"
-PLAN_DIR = "/work/LLM-plans/$TARGET"
+PLAN_DIR = "/work/LLM-plans/$PLAN_NAME"
 IMPLEMENT_DIR = "/work/LLM-implementations/$BASE_BRANCH"
 SECURITY_DIR = "/work/LLM-reviews"
 

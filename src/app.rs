@@ -5131,8 +5131,8 @@ mod tests {
             text.contains("  /review-full BASE..TARGET [NOTES...]"),
             "{text}"
         );
-        assert!(text.contains("  /plan TARGET TASK..."), "{text}");
-        assert!(text.contains("  /plan-full TARGET TASK..."), "{text}");
+        assert!(text.contains("  /plan PLAN_NAME TASK..."), "{text}");
+        assert!(text.contains("  /plan-full PLAN_NAME TASK..."), "{text}");
         assert!(
             !text.contains("Every checked model"),
             "descriptions wait for /help: {text}"
