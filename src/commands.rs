@@ -909,6 +909,31 @@ mod tests {
     }
 
     #[test]
+    fn every_prompt_has_its_result_files_written_once() {
+        let dir = CommandsConfig::default().dir();
+        // Without the line breaks, which differ between the prompts.
+        let has_rule = |text: &str| {
+            let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+            text.contains("Write each result file once")
+                && text.contains("write `<file>.tmp` next to it, then `mv` it to its name")
+        };
+        let mut sends = 0;
+        for template in list(&CommandsConfig::default()) {
+            let name = template.name().trim_start_matches('/');
+            let text = std::fs::read_to_string(dir.join(format!("{name}.txt"))).unwrap();
+            for prompt in text.split("\n::send ").skip(1) {
+                sends += 1;
+                let read = prompt
+                    .lines()
+                    .filter_map(|l| l.split("$PROMPT_DIR/").nth(1))
+                    .any(|file| has_rule(&std::fs::read_to_string(dir.join(file)).unwrap()));
+                assert!(read || has_rule(prompt), "/{name}: {prompt}");
+            }
+        }
+        assert!(sends >= 16, "{sends}");
+    }
+
+    #[test]
     fn implement_takes_its_arguments_by_position_or_by_name() {
         const IMPLEMENT: &str = include_str!("../commands/implement.txt");
         let config = with_variables(&[("IMPLEMENT_DIR", "/i/$BASE_BRANCH"), ("PROMPT_DIR", "/p")]);

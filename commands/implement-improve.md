@@ -55,7 +55,9 @@ Implementation rules
   FINAL_BRANCH's HEAD and that the tests pass there.
 
 Summary (write it to $OUTPUT_FILE and print it as your final answer; keep the field
-names exactly)
+names exactly). Write each result file once, when it is complete: write `<file>.tmp` next
+to it, then `mv` it to its name. Don't change it after that, as the next step may read it
+as soon as it is there.
 
 ---
 model: <MODEL_ID> (improve)

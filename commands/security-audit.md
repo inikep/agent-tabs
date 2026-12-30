@@ -25,6 +25,10 @@ The audit is read-only:
   $SOURCE_DIR (another branch may be checked out there, and other agents use it).
 - Write only in $OUTPUT_DIR (create it if needed). If it already has files from an
   earlier run, first move them, unread, to $OUTPUT_DIR/old-<YYYYMMDD-HHMMSS>/.
+- Write each result file once, the issue files and $SUMMARY_FILE, when it is complete:
+  write `<file>.tmp` next to it, then `mv` it to its name. Don't change it after that, as
+  it may be read as soon as it is there. So finish checking, merging and numbering the
+  issues before you write the first one.
 - Record the start time with `date '+%F %T %Z'` before anything else, and run it
   again just before writing $SUMMARY_FILE.
 

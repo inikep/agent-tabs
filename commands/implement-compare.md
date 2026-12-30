@@ -21,6 +21,10 @@ the branch under `branch:`. The next step picks the best branch as the base for
 the final implementation and improves it using this comparison, so say clearly which
 branch is the best base and what the others do better.
 
+Write each result file once, when it is complete: write `<file>.tmp` next to it, then
+`mv` it to its name. Don't change it after that, as the next step may read it as soon as
+it is there.
+
 Environment rules: those in $PROMPT_DIR/environment.md, except that this step is
 read-only:
 - Don't create, switch or change any worktree, branch, commit or build dir, your

@@ -361,7 +361,10 @@ Check if all issues from $REVIEW_COMBINED were fixed in $TARGET
   find the files to wait for, from the shared lines and the last `::send`'s
   lines.
 - A file counts once it is written after its `::send` and hasn't changed for
-  `quiet_secs`. A model whose `MODEL_ID` isn't known yet is waited for until
+  `quiet_secs`, so a draft that a model goes on editing after a pause would count
+  too early. The prompts in `commands/` therefore have the models write each
+  result file once: to `<file>.tmp` next to it, then `mv` to its name, with no
+  changes after that. A model whose `MODEL_ID` isn't known yet is waited for until
   it is done instead. Waits have no timeout: `Ctrl+S` in the main tab skips
   the wait the script is on (for a model that never writes its file), and
   `Ctrl+X` cancels the script; prompts already sent keep running.
@@ -592,6 +595,7 @@ TASK=implement option B
 PLAN_DIR=/work/LLM-plans/$PLAN_NAME
 OUTPUT_FILE=$PLAN_DIR/plan-$MODEL_ID.md
 Don't build, and don't run tests or the server; plan from the code and git history only.
+Write each result file once, when it is complete: write `<file>.tmp` next to it, then ...
 Before anything else, record the start time with `date '+%F %T %Z'`. End the plan with ...
 In $OUTPUT_FILE create a plan to $TASK
 ```

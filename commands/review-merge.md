@@ -138,3 +138,7 @@ Start both reports with the same front matter as the reviews, with
 path. Write both reports even when one has no findings (`## Findings` then says
 "none"). Write $REVIEW_PREEXISTING first and $REVIEW_COMBINED last: the merge
 counts as done once $REVIEW_COMBINED is written.
+
+Write each result file once, when it is complete: write `<file>.tmp` next to it, then
+`mv` it to its name. Don't change it after that, as the next step may read it as soon as
+it is there.

@@ -12,6 +12,7 @@
 ::send all
 OUTPUT_FILE=$PLAN_DIR/plan1-$MODEL_ID.md
 Don't build, and don't run tests or the server; plan from the code and git history only.
+Write each result file once, when it is complete: write `<file>.tmp` next to it, then `mv` it to its name. Don't change it after that, as the next step may read it as soon as it is there.
 In $OUTPUT_FILE create a plan to $TASK
 ::wait-model-files $OUTPUT_FILE
 
@@ -20,6 +21,7 @@ In $OUTPUT_FILE create a plan to $TASK
 PLAN_FILES=$PLAN_DIR/plan1-*.md
 OUTPUT_FILE=$PLAN_DIR/plan2-$MODEL_ID.md
 Don't build, and don't run tests or the server; plan from the code and git history only.
+Write each result file once, when it is complete: write `<file>.tmp` next to it, then `mv` it to its name. Don't change it after that, as the next step may read it as soon as it is there.
 Improve your plan using all plans in $PLAN_FILES and create $OUTPUT_FILE
 ::wait-model-files $OUTPUT_FILE
 
@@ -28,6 +30,7 @@ Improve your plan using all plans in $PLAN_FILES and create $OUTPUT_FILE
 PLAN_FILES=$PLAN_DIR/plan2-*.md
 OUTPUT_FILE=$PLAN_DIR/plan3-compare-$MODEL_ID.md
 Don't build, and don't run tests or the server; plan from the code and git history only.
+Write each result file once, when it is complete: write `<file>.tmp` next to it, then `mv` it to its name. Don't change it after that, as the next step may read it as soon as it is there.
 Compare correctness of all plans in $PLAN_FILES and create $OUTPUT_FILE
 ::wait-model-files $OUTPUT_FILE
 
@@ -36,6 +39,7 @@ Compare correctness of all plans in $PLAN_FILES and create $OUTPUT_FILE
 PLAN_FILES=$PLAN_DIR/plan3-compare-*.md
 OUTPUT_FILE=$PLAN_DIR/plan4-$MODEL_ID.md
 Don't build, and don't run tests or the server; plan from the code and git history only.
+Write each result file once, when it is complete: write `<file>.tmp` next to it, then `mv` it to its name. Don't change it after that, as the next step may read it as soon as it is there.
 Improve your plan based on $PLAN_FILES and create $OUTPUT_FILE
 ::wait-model-files $OUTPUT_FILE
 
@@ -44,5 +48,6 @@ Improve your plan based on $PLAN_FILES and create $OUTPUT_FILE
 PLAN_FILES=$PLAN_DIR/plan4-*.md
 OUTPUT_FILE=$PLAN_DIR/plan5-$MODEL_ID.md
 Don't build, and don't run tests or the server; plan from the code and git history only.
+Write each result file once, when it is complete: write `<file>.tmp` next to it, then `mv` it to its name. Don't change it after that, as the next step may read it as soon as it is there.
 Select the best plan from $PLAN_FILES as a base, improve it and create $OUTPUT_FILE
 ::wait-model-files $OUTPUT_FILE

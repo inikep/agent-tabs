@@ -40,6 +40,9 @@ Environment rules: those in $PROMPT_DIR/environment.md, and
 - Write the report to $OUTPUT_FILE and print nothing else of substance. Just
   before writing it, run `date '+%F %T %Z'` again for `finished:`, and put the
   difference under `duration:`.
+- Write each result file once, when it is complete: write `<file>.tmp` next to it, then
+  `mv` it to its name. Don't change it after that, as the next step may read it as soon
+  as it is there.
 
 Review rules
 - Anchor every location to TARGET's tree (`git show TARGET:path`), not to the working

@@ -18,7 +18,10 @@ This review is read-only:
   `log`, `blame`, `grep TARGET`. Don't check out, create a worktree, fetch, build
   or run tests, and don't change anything in $SOURCE_DIR (TARGET's branch may be
   checked out there, and other agents use it).
-- The only file you write is $OUTPUT_FILE (create its directory if needed).
+- The only file you write is $OUTPUT_FILE (create its directory if needed). Write each
+  result file once, when it is complete: write `<file>.tmp` next to it, then `mv` it to
+  its name. Don't change it after that, as the next step may read it as soon as it is
+  there.
 - Record the start time with `date '+%F %T %Z'` before anything else, and run it
   again just before writing the report.
 
