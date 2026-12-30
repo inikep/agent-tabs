@@ -90,5 +90,5 @@ coordinator = "opus-5.6"
 [commands.variables]
 REVIEW_DIR = "/work/LLM-reviews/$TARGET"
 PLAN_DIR = "/work/LLM-plans/$PLAN_NAME"
-IMPLEMENT_DIR = "/work/LLM-implementations/$TASK_BRANCH"
+IMPLEMENT_DIR = "/work/LLM-implementations/$OUTPUT_BRANCH_PREFIX"
 SECURITY_DIR = "/work/LLM-reviews"

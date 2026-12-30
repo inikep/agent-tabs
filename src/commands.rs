@@ -936,24 +936,31 @@ mod tests {
     #[test]
     fn implement_takes_its_arguments_by_position_or_by_name() {
         const IMPLEMENT: &str = include_str!("../commands/implement.txt");
-        let config = with_variables(&[("IMPLEMENT_DIR", "/i/$TASK_BRANCH"), ("PROMPT_DIR", "/p")]);
+        let config = with_variables(&[
+            ("IMPLEMENT_DIR", "/i/$OUTPUT_BRANCH_PREFIX"),
+            ("PROMPT_DIR", "/p"),
+        ]);
         let fill_implement = |args: &[&str]| {
             fill(IMPLEMENT, "implement", args, &config).map(|t| t.map(|(text, _)| text))
         };
-        let by_position = fill_implement(&["PS-1-trunk", "/plans/plan5.md"])
+        let by_position = fill_implement(&["PS-1-trunk", "trunk", "/plans/plan5.md"])
             .unwrap()
             .unwrap();
-        let by_name = fill_implement(&["TASK_BRANCH=PS-1-trunk", "PLAN_FILE=/plans/plan5.md"])
-            .unwrap()
-            .unwrap();
+        let by_name = fill_implement(&[
+            "OUTPUT_BRANCH_PREFIX=PS-1-trunk",
+            "BASE_BRANCH=trunk",
+            "PLAN_FILE=/plans/plan5.md",
+        ])
+        .unwrap()
+        .unwrap();
         assert_eq!(by_position, by_name);
-        let mixed = fill_implement(&["PS-1-trunk", "PLAN_FILE=/plans/plan5.md"])
+        let mixed = fill_implement(&["PS-1-trunk", "PLAN_FILE=/plans/plan5.md", "trunk"])
             .unwrap()
             .unwrap();
         assert_eq!(mixed, by_name);
         assert!(
             by_name.starts_with(
-                "TASK_BRANCH=PS-1-trunk\nPLAN_FILE=/plans/plan5.md\nIMPLEMENT_DIR=/i/$TASK_BRANCH\nPROMPT_DIR=/p\n::#"
+                "OUTPUT_BRANCH_PREFIX=PS-1-trunk\nBASE_BRANCH=trunk\nPLAN_FILE=/plans/plan5.md\nIMPLEMENT_DIR=/i/$OUTPUT_BRANCH_PREFIX\nPROMPT_DIR=/p\n::#"
             ),
             "{by_name}"
         );
@@ -996,11 +1003,13 @@ mod tests {
             ]
         );
 
-        let text = fill_implement(&["PLAN_FILE=/x.md", "PS-1-trunk", "Don't", "build"])
+        let text = fill_implement(&["PLAN_FILE=/x.md", "PS-1-trunk", "trunk", "Don't", "build"])
             .unwrap()
             .unwrap();
         assert!(
-            text.starts_with("TASK_BRANCH=PS-1-trunk\nPLAN_FILE=/x.md\n"),
+            text.starts_with(
+                "OUTPUT_BRANCH_PREFIX=PS-1-trunk\nBASE_BRANCH=trunk\nPLAN_FILE=/x.md\n"
+            ),
             "{text}"
         );
         assert!(
@@ -1008,8 +1017,11 @@ mod tests {
             "{text}"
         );
         assert_eq!(
-            fill_implement(&["PLAN_FILE=/x.md"]),
-            Err("usage: /implement TASK_BRANCH PLAN_FILE [NOTES...] [NAME=value…]".into())
+            fill_implement(&["PS-1-trunk", "/x.md"]),
+            Err(
+                "usage: /implement OUTPUT_BRANCH_PREFIX BASE_BRANCH PLAN_FILE [NOTES...] [NAME=value…]"
+                    .into()
+            )
         );
     }
 
@@ -1020,11 +1032,16 @@ mod tests {
             ("REVIEW_DIR", "/r/$TARGET"),
             ("PLAN_DIR", "/p/$PLAN_NAME"),
             ("SUB", "$PLAN_DIR/sub"),
-            ("IMPLEMENT_DIR", "/i/$TASK_BRANCH"),
+            ("IMPLEMENT_DIR", "/i/$OUTPUT_BRANCH_PREFIX"),
         ]);
-        let (text, _) = fill(IMPLEMENT, "implement", &["PS-1-trunk", "/x.md"], &config)
-            .unwrap()
-            .unwrap();
+        let (text, _) = fill(
+            IMPLEMENT,
+            "implement",
+            &["PS-1-trunk", "trunk", "/x.md"],
+            &config,
+        )
+        .unwrap()
+        .unwrap();
         assert!(
             !text.contains("REVIEW_DIR") && !text.contains("PLAN_DIR"),
             "{text}"
@@ -1211,7 +1228,7 @@ mod tests {
         assert_eq!(
             names,
             [
-                "/implement TASK_BRANCH PLAN_FILE [NOTES...]",
+                "/implement OUTPUT_BRANCH_PREFIX BASE_BRANCH PLAN_FILE [NOTES...]",
                 "/plan PLAN_NAME TASK...",
                 "/plan-full PLAN_NAME TASK...",
                 "/review BASE..TARGET [NOTES...]",

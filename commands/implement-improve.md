@@ -1,15 +1,16 @@
 Required variables (the caller must set these):
 MODEL_ID=<Model-X.Y-level>          # your own model, version and reasoning level, e.g. Opus-5.5-high
-TASK_BRANCH=<branch>                # the branch the implementations are built on, e.g. PS-11299-trunk
+OUTPUT_BRANCH_PREFIX=<name>         # what the new branches' names start with, e.g. PS-11299-trunk
+BASE_BRANCH=<branch>                # the branch the implementations are forked from, e.g. percona/trunk
 PLAN_FILE=<plan file>               # the plan they implement
 COMPARE_FILE=<comparison path>      # from implement-compare.md, e.g. /work/LLM-implementations/PS-11299-trunk/compare-opus-5.5.md
 OUTPUT_FILE=<summary path>          # e.g. /work/LLM-implementations/PS-11299-trunk/final-opus-5.5.md
 
 Default variables (used unless the caller sets them):
-BRANCH=$TASK_BRANCH-$MODEL_ID       # your own branch from implement.md, if you implemented PLAN_FILE
-FINAL_BRANCH=$TASK_BRANCH-final     # the improved branch, created on START
+BRANCH=$OUTPUT_BRANCH_PREFIX-$MODEL_ID  # your own branch from implement.md, if you implemented PLAN_FILE
+FINAL_BRANCH=$OUTPUT_BRANCH_PREFIX-final  # the improved branch, created on START
 START=<the best branch>             # picked below
-SOURCE_DIR=$PWD                     # git checkout with TASK_BRANCH and the models' branches
+SOURCE_DIR=$PWD                     # git checkout with BASE_BRANCH and the models' branches
 PROMPT_DIR=<the directory of this file>  # where implement.md and environment.md are
 WORKTREE_DIR=$SOURCE_DIR-$MODEL_ID  # your own git worktree
 BUILD_DIR=$SOURCE_DIR-$MODEL_ID-deb-gcc16-rocks  # your own build dir
@@ -32,7 +33,7 @@ Environment rules: those in $PROMPT_DIR/environment.md, and
     (`git -C $SOURCE_DIR worktree list`) and has no uncommitted changes (stop and
     ask if it has), then switch it, leaving the branch it was on as it is:
     `git -C $WORKTREE_DIR checkout -b FINAL_BRANCH START`
-  Make all source changes there, on FINAL_BRANCH. Never change TASK_BRANCH, BRANCH
+  Make all source changes there, on FINAL_BRANCH. Never change BASE_BRANCH, BRANCH
   or other models' branches; take code from them with `git cherry-pick`,
   `git show <branch>:path` or by hand.
 - Build in $BUILD_DIR as environment.md says. An existing $BUILD_DIR is reused:
@@ -63,7 +64,7 @@ as soon as it is there.
 model: <MODEL_ID> (improve)
 branch: <FINAL_BRANCH> @ <full SHA>
 from: <START> @ <full SHA>
-base: <TASK_BRANCH> @ <full SHA>
+base: <BASE_BRANCH> @ <full SHA START was forked from>
 plan: <PLAN_FILE>
 comparison: <COMPARE_FILE>
 started: <YYYY-MM-DD HH:MM:SS TZ, when you received the prompt>

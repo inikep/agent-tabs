@@ -545,7 +545,7 @@ and only the prompts it points to use `SOURCE_DIR`.
 - Arguments written as `NAME=value` set or override any variable, e.g.
   `/review-full percona/8.4..PS-1 REVIEW_DIR=/tmp/reviews`. An argument whose
   word is a plain name can be given that way too, in any order:
-  `/implement PLAN_FILE=/x.md TASK_BRANCH=PS-1-trunk`.
+  `/implement PLAN_FILE=/x.md OUTPUT_BRANCH_PREFIX=PS-1-trunk BASE_BRANCH=trunk`.
 - `$COORDINATOR` is the harness that coordinates the others, here the one
   that merges the reviews: `coordinator` under `[commands]`, `opus-5.5` by
   default, or `COORDINATOR=gpt-6` after `/review-full` for one run. Since the
@@ -602,16 +602,18 @@ In $OUTPUT_FILE create a plan to $TASK
 
 and so on.
 
-`/implement TASK_BRANCH PLAN_FILE [NOTES...]` runs in three steps, with its
-files in `$IMPLEMENT_DIR` (`IMPLEMENT_DIR =
-"/work/LLM-implementations/$TASK_BRANCH"` under `[commands.variables]`).
-`TASK_BRANCH` is a new branch that you create for this work before running the
-command, e.g. `git branch PS-11299-trunk trunk`; the models only branch from
-it, and stop and ask if it doesn't exist.
+`/implement OUTPUT_BRANCH_PREFIX BASE_BRANCH PLAN_FILE [NOTES...]` runs in
+three steps, with its files in `$IMPLEMENT_DIR` (`IMPLEMENT_DIR =
+"/work/LLM-implementations/$OUTPUT_BRANCH_PREFIX"` under
+`[commands.variables]`).
+`BASE_BRANCH` is the existing branch to fork, e.g. `percona/trunk`; the models
+never change it, and stop and ask if it doesn't exist.
+`OUTPUT_BRANCH_PREFIX` is only the start of the new branches' names, not a
+branch.
 
-1. Every checked model creates its own branch `$TASK_BRANCH-$MODEL_ID` on top
-   of `TASK_BRANCH` and implements the plan file there, following
-   [`commands/implement.md`](commands/implement.md) and
+1. Every checked model forks `BASE_BRANCH` to its own branch
+   `$OUTPUT_BRANCH_PREFIX-$MODEL_ID` and implements the plan file there,
+   following [`commands/implement.md`](commands/implement.md) and
    [`commands/environment.md`](commands/environment.md). It commits with an
    `Implemented by` trailer and writes a summary (branch and SHA, build,
    tests, deviations from the plan, what's not done) to
@@ -624,8 +626,8 @@ it, and stop and ask if it doesn't exist.
    `compare-ranking-$MODEL_ID.md`. This step is read-only: it reads
    the branches with git and doesn't build, run tests, or change any
    worktree or branch.
-3. The coordinator creates `$TASK_BRANCH-final` on the best branch and makes
-   the changes from the comparison, following
+3. The coordinator creates `$OUTPUT_BRANCH_PREFIX-final` on the best branch
+   and makes the changes from the comparison, following
    [`commands/implement-improve.md`](commands/implement-improve.md), adding an
    `Improved by` trailer to each commit it changes, with its summary in
    `final-$MODEL_ID.md`.
@@ -634,14 +636,16 @@ Steps 1 and 3 share the same environment rules: their own worktree
 `$SOURCE_DIR-$MODEL_ID`, switched to the step's own new branch (any branch
 it was on stays as it is), and their own build dir next to it.
 
-`/implement PS-11299-trunk
+`/implement PS-11299-trunk percona/trunk
 /work/LLM-plans/PS-11299-port-vector-to-26.07/plan5-Opus-5.5-high.md`, or the
-same with `TASK_BRANCH=` and `PLAN_FILE=`, sends to every checked model
+same with `OUTPUT_BRANCH_PREFIX=`, `BASE_BRANCH=` and `PLAN_FILE=`, sends to
+every checked model
 
 ```text
-TASK_BRANCH=PS-11299-trunk
+OUTPUT_BRANCH_PREFIX=PS-11299-trunk
+BASE_BRANCH=percona/trunk
 PLAN_FILE=/work/LLM-plans/PS-11299-port-vector-to-26.07/plan5-Opus-5.5-high.md
-IMPLEMENT_DIR=/work/LLM-implementations/$TASK_BRANCH
+IMPLEMENT_DIR=/work/LLM-implementations/$OUTPUT_BRANCH_PREFIX
 PROMPT_DIR=/work/review/agent-tabs/commands
 OUTPUT_FILE=$IMPLEMENT_DIR/implement-$MODEL_ID.md
 Read environment rules from $PROMPT_DIR/environment.md
@@ -750,7 +754,7 @@ coordinator = "opus-5.5"
 [commands.variables]
 REVIEW_DIR = "/work/LLM-reviews/$TARGET"
 PLAN_DIR = "/work/LLM-plans/$PLAN_NAME"
-IMPLEMENT_DIR = "/work/LLM-implementations/$TASK_BRANCH"
+IMPLEMENT_DIR = "/work/LLM-implementations/$OUTPUT_BRANCH_PREFIX"
 SECURITY_DIR = "/work/LLM-reviews"
 
 [[harness]]
